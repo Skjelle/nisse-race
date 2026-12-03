@@ -65,7 +65,7 @@ main{padding:10px 12px 24px}
 .pb{padding:12px}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:10px}
 .pick{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 10px;align-items:center;margin-bottom:12px}
-.pick svg{width:44px;height:55px;grid-row:span 2}
+.pick svg{width:44px;height:55px;grid-row:span 3}
 .rm{width:40px;padding:0;color:var(--dim)}.rm:hover{color:var(--down);border-color:var(--down)}
 .add{width:100%;border-style:dashed;color:var(--amb)}
 .rider .who{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
@@ -102,6 +102,60 @@ main{padding:10px 12px 24px}
    <div class="legend"><span class="emo">🚀</span> mooning · <span class="emo">📈💰</span> stonks · <span class="emo">😴</span> no trades · <span class="emo">📉💨</span> leaking · <span class="emo">💩</span> crashing</div></div></div>
  </div>
  <div class="cmd"><button class="go" id="toGate">LOAD GATE ▸</button><span class="dim">Connects to live prices and lines up the nisser</span><span class="warn" id="setupWarn"></span></div>
+<style>
+.rdwrap{margin-top:10px}
+.rdhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#rdesk>.ph{flex-wrap:wrap}.rdhead{justify-content:flex-end}
+.rdhead button{min-height:28px;padding:2px 12px;background:var(--amb);color:#000;border-color:var(--amb);font-weight:700}
+.rdbar{height:3px;background:#1a1a1a}.rdbar i{display:block;height:3px;width:0;background:var(--amb)}
+.rd{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:10px;padding:10px}
+.rdl{border:1px solid var(--line);background:#0a0a0a;align-self:start}
+.rdl .at{padding:6px 8px;border-bottom:1px solid var(--line)}.rdl .at b{color:var(--amb)}
+.rdl h4{margin:0;background:var(--bar);color:var(--amb);padding:4px 8px;border-bottom:1px solid var(--line);font-size:14px}
+.rdrow{position:relative;display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid #161616;border-radius:0;background:transparent;padding:4px 8px 7px;min-height:0}
+.rdrow svg{width:22px;height:28px}
+.rdrow .l1,.rdrow .l2{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
+.rdrow .l1{font-weight:700}.rdrow .l2{font-size:12px;color:var(--dim)}
+.rdrow .bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:#1a1a1a}.rdrow .bar i{display:block;height:3px;background:var(--amb)}
+.rdrow.on{background:var(--amb);color:#000}.rdrow.on .l2{color:#3a2600}.rdrow.on .bar{background:#b8751a}.rdrow.on .bar i{background:#000}
+.rdrow .inr{color:var(--up)}.rdrow.on .inr{color:#063}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin-bottom:10px}
+.tile{border:1px solid var(--line);background:#0a0a0a;padding:6px 10px}
+.tile small{display:block;color:var(--dim);font-size:12px}.tile b{display:block;font-size:22px;color:var(--amb);line-height:1.2}
+.heathead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px;color:var(--amb);font-weight:700}
+.heathead label{color:var(--dim);font-weight:400;display:flex;gap:8px;align-items:center}
+.heathead select{width:190px;min-height:32px;font-size:14px}
+.heat{display:grid;grid-template-columns:44px repeat(6,minmax(0,1fr));gap:2px}
+.heat .hl{color:var(--dim);display:flex;align-items:center}.heat .hh{color:var(--dim);text-align:center}
+.hc{min-height:44px;padding:0;border:0;border-radius:2px;font-variant-numeric:tabular-nums}
+.hc.pick2{outline:2px solid #fff;outline-offset:-2px}
+.heat.busy{animation:rdp .9s ease-in-out infinite alternate}@keyframes rdp{from{opacity:.15}to{opacity:.5}}
+.rdhead button:disabled{opacity:.5;cursor:wait}
+.leg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;color:var(--dim);font-size:12px}.leg i{width:18px;height:10px;display:inline-block}
+.what{margin-top:10px;border:1px solid var(--line);background:#0a0a0a;padding:8px 10px}
+.what b{color:var(--amb)}.what p{margin:4px 0 0;color:#bdbdbd}
+.pick .real{color:var(--amb);font-size:12px}
+@media(max-width:860px){.rd{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="panel rdwrap" id="rdesk">
+ <div class="ph">RISK DESK <span class="rdhead"><small id="rdSnap"></small><button id="rdRe">RECALC</button></span></div>
+ <div class="rdbar"><i id="rdBar"></i></div>
+ <div class="rd">
+  <div class="rdl"><div class="at"><small class="dim">ALL NISSER AT</small><br><b id="rdAt"></b><br><small class="dim" id="rdAt2"></small></div><div id="rdList"></div></div>
+  <div>
+   <div class="tiles">
+    <div class="tile"><small>RISK SCORE</small><b id="rdS" class="emo"></b><small id="rdS2"></small></div>
+    <div class="tile"><small id="rdMl">AVG MOVE</small><b id="rdM"></b><small id="rdM2"></small></div>
+    <div class="tile"><small>CALMEST</small><b id="rdC" style="color:var(--ink);font-size:16px"></b><small id="rdC2" class="up"></small></div>
+    <div class="tile"><small>WILDEST</small><b id="rdW" style="color:var(--ink);font-size:16px"></b><small id="rdW2" class="down"></small></div>
+   </div>
+   <div class="heathead"><span id="rdHT"></span><label>TIMEZONE <select id="rdTz" aria-label="Timezone"></select></label></div>
+   <div class="heat" id="rdHeat"></div>
+   <div class="leg"><span>CALM</span><i style="background:#1f1503"></i><i style="background:#4d3209"></i><i style="background:#80530f"></i><i style="background:#bf7b1c"></i><i style="background:#ffa52a"></i><span>WILD</span><span>· ● = now · white box = picked slot · click a cell to pick it</span></div>
+   <div class="what" id="rdWhat"></div>
+  </div>
+ </div>
+</section>
 </section>
 
 <style>
@@ -203,6 +257,7 @@ const NISSER=[
  {sym:'XPDUSDT',name:'Palladiumnissen',tk:'PALL',col:'#f472b6',acc:'goggles',bio:'Lives in a car exhaust and filters everyone\u2019s farts. Needs a snaps after every shift.',win:'Vroom. No idea how, but vroom.',lose:'Stalled at the lights. Smells like it too.'},
  {sym:'BTCUSDT',name:'Bitcoinnissen',tk:'BTC',col:'#fb923c',acc:'laser',bio:'Mines snaps on a gaming laptop. Fart volatility: extreme.',win:'Have fun staying poor.',lose:'Zoom out. ZOOM OUT.'},
  {sym:'ETHUSDT',name:'Ethernissen',tk:'ETH',col:'#818cf8',acc:'diamond',bio:'Pays gas fees on every single fart. Two snaps and he becomes a smart contract.',win:'Smart contract executed.',lose:'Transaction failed. Gas fees too high.'},
+ {sym:'SOLUSDT',name:'Solananissen',tk:'SOL',col:'#4ade80',acc:'shades',bio:'Runs on sunshine and snaps. Fastest farts on the blockchain, when the network is up.',win:'Too fast for you. Skål.',lose:'Network outage. Not my fault.'},
  {sym:'DOGEUSDT',name:'Dogenissen',tk:'DOGE',col:'#2dd4bf',acc:'ears',bio:'Much snaps. Very fart. Goes to the moon after one shot. Wow.',win:'Such win. Very sips. Wow.',lose:'Sad bark. Smelly bark.'}];
 const N=s=>NISSER.find(h=>h.sym===s)||{sym:s,name:s,tk:s,col:'#fff',bio:'',win:'',lose:''};
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -215,7 +270,8 @@ const SALT='nisse-race-bmb-2026',HASH='04663ba459dfdbb6c84af95972630373aee7ae8ed
 async function hashPw(p){const e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(p),'PBKDF2',false,['deriveBits']);
  const b=await crypto.subtle.deriveBits({name:'PBKDF2',salt:e.encode(SALT),iterations:200000,hash:'SHA-256'},k,256);
  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-function unlock(){const l=$('lock');if(l)l.remove();document.body.classList.remove('locked')}
+let onUnlock=null;
+function unlock(){const l=$('lock');if(l)l.remove();document.body.classList.remove('locked');if(onUnlock){const f=onUnlock;onUnlock=null;f()}}
 $('lockF').addEventListener('submit',async e=>{e.preventDefault();$('pwErr').textContent='CHECKING…';
  try{const h=await hashPw($('pw').value.trim().toLowerCase());
   if(h===HASH){try{localStorage.setItem('nr-auth',HASH)}catch(err){}unlock()}
@@ -235,6 +291,7 @@ const ACC={
  goggles:`<rect x="10" y="14.6" width="20" height="2" fill="#3a3a3a"/><circle cx="15.8" cy="15.6" r="3" fill="#9be7ff" stroke="#3a3a3a" stroke-width="1.1"/><circle cx="24.2" cy="15.6" r="3" fill="#9be7ff" stroke="#3a3a3a" stroke-width="1.1"/><circle cx="14.9" cy="14.7" r=".8" fill="#fff"/>`,
  laser:`<path d="M16.6 26.5 L1 22.5 M23.4 26.5 L39 22.5" stroke="#ff2d2d" stroke-width="1.5" stroke-linecap="round" opacity=".9"/><circle cx="16.6" cy="26.5" r="1.8" fill="#ff2d2d"/><circle cx="23.4" cy="26.5" r="1.8" fill="#ff2d2d"/>`,
  diamond:`<path d="M32 32.6 L35.6 36.8 L32 42 L28.4 36.8Z" fill="#818cf8" stroke="#dfe3ff" stroke-width=".6"/><path d="M28.4 36.8h7.2 M30.2 36.8 L32 42 L33.8 36.8" fill="none" stroke="#dfe3ff" stroke-width=".4"/>`,
+ shades:`<rect x="12.6" y="24.4" width="6.6" height="4.2" rx="1.3" fill="#111"/><rect x="20.8" y="24.4" width="6.6" height="4.2" rx="1.3" fill="#111"/><path d="M19.2 25.6h1.6M12.6 25.4l-2-1M27.4 25.4l2-1" stroke="#111" stroke-width="1"/><path d="M13.8 25.4l1.6 1.6M22 25.4l1.6 1.6" stroke="#fff" stroke-width=".5" opacity=".7"/>`,
  ears:`<path d="M10.6 22.5 Q4.6 25 6.6 34 Q10.8 31.4 12.2 25.6Z" fill="#d9a35b"/><path d="M29.4 22.5 Q35.4 25 33.4 34 Q29.2 31.4 27.8 25.6Z" fill="#d9a35b"/><path d="M19 33.6 Q20 37.4 21 33.6Z" fill="#ff7a9a"/>`};
 function nisseInner(h){
  const c=h.col;
@@ -268,7 +325,7 @@ function drawSetup(){
  $('lanes').innerHTML=S.lanes.map((s,i)=>{const h=N(s);return `<div class="pick">${icon(h)}
   <select data-lane="${i}" aria-label="Nisse ${i+1}">${NISSER.map(o=>`<option value="${o.sym}"${o.sym===s?' selected':''}>${o.name} · ${o.tk}</option>`).join('')}</select>
   ${S.lanes.length>2?`<button class="rm" data-rmlane="${i}" aria-label="Remove ${h.name}">×</button>`:'<span></span>'}
-  <p>${esc(h.bio)}</p></div>`}).join('')+(S.lanes.length<NISSER.length?'<button class="add" data-addlane="1">+ ADD NISSE</button>':'');
+  <p>${esc(h.bio)}</p><p class="real">${INFO[h.sym][0]} · ${h.sym}</p></div>`}).join('')+(S.lanes.length<NISSER.length?'<button class="add" data-addlane="1">+ ADD NISSE</button>':'');
  $('nCount').textContent=S.lanes.length+' racing · 2–'+NISSER.length;
  $('players').innerHTML=S.players.map((p,i)=>`<div class="rider">
   <div class="who"><input data-pn="${i}" placeholder="RIDER ${i+1}" value="${esc(p.n)}" aria-label="Rider ${i+1} name">${S.players.length>1?`<button class="rm" data-rmp="${i}" aria-label="Remove rider ${i+1}">×</button>`:''}</div>
@@ -276,6 +333,7 @@ function drawSetup(){
   <div class="step"><button data-ps="${i}" data-d="-1" aria-label="Fewer sips">−</button><output>${p.s}</output><button data-ps="${i}" data-d="1" aria-label="More sips">+</button></div>
   <button class="snap" data-px="${i}" aria-pressed="${!!p.x}" title="Also bet 1 snaps">🥃 +1 SNAPS</button></div>`).join('')+(S.players.length<12?'<button class="add" data-addp="1">+ ADD RIDER</button>':'');
  $('dur').innerHTML=[3,5,10,15,30].map(m=>`<button data-dur="${m}" aria-pressed="${m===S.dur}">${m} MIN</button>`).join('');
+drawRisk();
  $('mode').innerHTML=[['live','LIVE · BINANCE'],['demo','DEMO · FAKE']].map(([k,t])=>`<button data-mode="${k}" aria-pressed="${k===S.mode}">${t}</button>`).join('');
 }
 $('setup').addEventListener('change',e=>{const t=e.target;
@@ -529,6 +587,119 @@ function placeRadio(){const r=$('radio'),sl=$('radioSlot');
  else{r.removeAttribute('style');if(sl)sl.style.height='0px'}}
 addEventListener('resize',placeRadio);
 $('rVid').textContent='Loading BMB Radio…';label();
+
+/* ---------- risk desk ----------
+   How much each nisse usually moves, by weekday and time of day.
+   Computed once from 4 weeks of 5-minute Binance candles, saved in this browser as a snapshot,
+   and only recomputed when RECALC is clicked. A cell is the average absolute % move of a race of
+   the chosen length started in that 4-hour slot. The risk score always uses the 10-minute move.
+   INFO: [real name, priced, description, rough 10-min move used only when no history loads, 1 = crypto] */
+const INFO={
+ XAUUSDT:['Gold','per troy ounce','The classic safe haven. People buy it when they are nervous about everything else.',.07,0],
+ XAGUSDT:['Silver','per troy ounce','Half jewellery metal, half factory metal for solar panels and electronics, so it swings more than gold.',.13,0],
+ CLUSDT:['WTI crude oil','per barrel','West Texas Intermediate, the US benchmark for crude oil. Moves on wars, OPEC news and US stockpile reports.',.17,0],
+ BZUSDT:['Brent crude oil','per barrel','North Sea crude, the benchmark for most oil traded outside the US. Usually moves together with WTI.',.15,0],
+ NATGASUSDT:['Natural gas','per unit of energy','US natural gas for heating and power. Famous for huge swings when the weather forecast changes.',.31,0],
+ XPTUSDT:['Platinum','per troy ounce','Rare metal used in exhaust cleaners for diesel cars and in jewellery.',.12,0],
+ XPDUSDT:['Palladium','per troy ounce','Used in exhaust cleaners for petrol cars. A small market, so it can jump.',.17,0],
+ BTCUSDT:['Bitcoin','per coin','The first and biggest cryptocurrency. Trades around the clock, every day of the year.',.22,1],
+ ETHUSDT:['Ether','per coin','The coin of the Ethereum network, the second biggest crypto. Paying to use the network is called gas fees.',.28,1],
+ SOLUSDT:['Solana','per coin','The coin of the Solana network, a faster and cheaper rival to Ethereum. Moves more than Bitcoin.',.33,1],
+ DOGEUSDT:['Dogecoin','per coin','A joke coin with a Shiba Inu dog as mascot. Moves on memes and posts.',.39,1]};
+const RD={sel:0,off:0,sd:0,sb:0,nd:0,nb:0,busy:false,err:''};
+const RDD=['MON','TUE','WED','THU','FRI','SAT','SUN'],RDB=['00','04','08','12','16','20'];
+const RDF=['#1f1503','#4d3209','#80530f','#bf7b1c','#ffa52a'],RDI=['#f2f2f2','#f2f2f2','#f2f2f2','#000','#000'];
+const RD_KEY='nr-risk-v1',RD_DAYS=28,RD_LENS={5:1,10:2,15:3,30:6};   /* race length in minutes -> number of 5-min candles */
+let SNAP=null;
+try{const v=JSON.parse(localStorage.getItem(RD_KEY)||'null');if(v&&v.d&&v.made)SNAP=v}catch(e){}
+/* fallback guess for one UTC hour-of-week (0 = Monday 00:00) when there is no history */
+function rdEst(i,hw,len){const f=INFO[NISSER[i].sym],h=hw%24,d=Math.floor(hw/24);let m;
+ if(f[4]){m=h<7?.8:h<13?.9:h<18?1.35:1.05;if(d>4)m*=.8}
+ else{m=h<7?.6:h<13?.95:h<18?1.5:h<21?1:.5;if((d===4&&h>=22)||d>4)m*=.25}
+ return f[3]*m*Math.sqrt(len/10)}
+const rdHas=i=>!!(SNAP&&SNAP.d[NISSER[i].sym]);
+function rdHour(i,hw,len){const a=SNAP&&SNAP.d[NISSER[i].sym];
+ if(a){const v=len<5?(a[5][hw]==null?null:a[5][hw]*Math.sqrt(len/5)):(a[len]||a[10])[hw];if(v!=null)return v}
+ return rdEst(i,hw,len)}
+const rdVal=(i,d,b,len=S.dur)=>{let s=0;for(let k=0;k<4;k++)s+=rdHour(i,(((d*24+b*4+k-RD.off)%168)+168)%168,len);return s/4};
+const rdScore=(i,d,b)=>{const u=rdVal(i,d,b,10);return u<.05?1:u<.1?2:u<.18?3:u<.3?4:5};
+const rdNum=v=>v.toFixed(v<.0995?3:2);
+const rdPct=v=>'±'+rdNum(v)+'%';
+const rdSlot=(d,b)=>RDD[d]+' '+RDB[b]+'–'+(RDB[b+1]||'24');
+const rdDate=(t,y)=>new Date(t).toLocaleDateString('en-GB',Object.assign({day:'numeric',month:'short',timeZone:'Europe/Copenhagen'},y?{year:'numeric'}:{})).toUpperCase();
+function rdNow(tz){const d=new Date(),u=new Date(d.toLocaleString('en-US',{timeZone:'UTC'})),l=new Date(d.toLocaleString('en-US',{timeZone:tz}));
+ RD.off=Math.round((l-u)/36e5);RD.nd=(l.getDay()+6)%7;RD.nb=Math.floor(l.getHours()/4);RD.sd=RD.nd;RD.sb=RD.nb}
+function rdLabel(){return RD.err||(SNAP?`SNAPSHOT ${rdDate(SNAP.made,1)} · HOW THEY MOVED ${rdDate(SNAP.from)} – ${rdDate(SNAP.to)}`+(SNAP.took?` · computed in ${SNAP.took.toFixed(1)} s`:''):'ROUGH ESTIMATES · no price history loaded yet')}
+function drawRisk(){
+ const isNow=RD.sd===RD.nd&&RD.sb===RD.nb,when=rdSlot(RD.sd,RD.sb)+(isNow?' · NOW':'');
+ if(!RD.busy)$('rdSnap').textContent=rdLabel();
+ $('rdAt').textContent=when;$('rdAt2').textContent='average move in a '+S.dur+' min race';
+ const vals=NISSER.map((_,i)=>rdVal(i,RD.sd,RD.sb)),mx=Math.max(...vals);
+ $('rdList').innerHTML=[['CLASSIC COMMODITIES',0],['CRYPTO',1]].map(([t,g])=>`<h4>${t}</h4>`+NISSER.map((h,i)=>{if(INFO[h.sym][4]!==g)return '';
+  const v=vals[i],s=rdScore(i,RD.sd,RD.sb);
+  return `<button class="rdrow${i===RD.sel?' on':''}" data-rd="${i}" aria-label="${h.name}, ${h.sym}, risk ${s} of 5">${icon(h)}<span>
+   <span class="l1"><span>${h.name}</span><span>${rdPct(v)}</span></span>
+   <span class="l2"><span>${h.sym}${S.lanes.includes(h.sym)?' <span class="inr">· IN RACE</span>':''}${rdHas(i)?'':' · EST'}</span><span class="emo">${'💩'.repeat(s)}</span></span>
+   <span class="bar"><i style="width:${Math.max(2,Math.round(v/mx*100))}%"></i></span></span></button>`}).join('')).join('');
+ let lo=1e9,hi=-1,ld=0,lb=0,hd=0,hb=0;
+ for(let d=0;d<7;d++)for(let b=0;b<6;b++){const v=rdVal(RD.sel,d,b);if(v<lo){lo=v;ld=d;lb=b}if(v>hi){hi=v;hd=d;hb=b}}
+ let o='<span></span>'+RDB.map(x=>`<span class="hh">${x}</span>`).join('');
+ for(let d=0;d<7;d++){o+=`<span class="hl">${RDD[d]}</span>`;
+  for(let b=0;b<6;b++){const v=rdVal(RD.sel,d,b),k=Math.min(4,Math.floor((v-lo)/(hi-lo+1e-9)*5)),now=d===RD.nd&&b===RD.nb;
+   o+=`<button class="hc${d===RD.sd&&b===RD.sb?' pick2':''}" data-d="${d}" data-b="${b}" style="background:${RDF[k]};color:${RDI[k]}" aria-label="${rdSlot(d,b)}, average move ${rdNum(v)} percent${now?', now':''}">${now?'●':''}${rdNum(v)}</button>`}}
+ $('rdHeat').innerHTML=o;$('rdHeat').classList.toggle('busy',RD.busy);
+ const h=NISSER[RD.sel],f=INFO[h.sym],cur=vals[RD.sel],s=rdScore(RD.sel,RD.sd,RD.sb);
+ $('rdS').textContent='💩'.repeat(s);$('rdS2').textContent=s+' of 5 · '+when;
+ $('rdMl').textContent='AVG MOVE · '+S.dur+' MIN RACE';$('rdM').textContent=rdPct(cur);$('rdM2').textContent=when+(rdHas(RD.sel)?'':' · estimate');
+ $('rdC').textContent=rdSlot(ld,lb);$('rdC2').textContent=rdPct(lo);$('rdW').textContent=rdSlot(hd,hb);$('rdW2').textContent=rdPct(hi);
+ $('rdHT').textContent='WHEN DOES '+h.name.toUpperCase()+' MOVE?';
+ $('rdWhat').innerHTML=`<b>WHAT IS ${h.name.toUpperCase()}?</b> ${f[0]} · ${h.sym} · priced ${f[1]}<p>${f[2]}</p>`;
+}
+/* 4 weeks of 5-minute candles for one ticker, newest page first, 1500 candles per request */
+async function rdFetch(sym,onReq){
+ const need=RD_DAYS*288;let end=Date.now(),rows=[];
+ while(rows.length<need){const lim=Math.min(1500,need-rows.length);
+  const r=await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=5m&limit=${lim}&endTime=${end}`);
+  onReq();if(!r.ok)throw new Error('HTTP '+r.status);
+  const a=await r.json();if(!Array.isArray(a)||!a.length)break;
+  rows=a.concat(rows);end=a[0][0]-1;if(a.length<lim)break}
+ return rows}
+/* candles -> for each race length, the average |% move| of every window starting in each UTC hour-of-week */
+function rdCrunch(rows){
+ const n=rows.length,t=new Float64Array(n),o=new Float64Array(n),c=new Float64Array(n),hw=new Uint8Array(n);
+ for(let j=0;j<n;j++){t[j]=rows[j][0];o[j]=+rows[j][1];c[j]=+rows[j][4];const d=new Date(t[j]);hw[j]=((d.getUTCDay()+6)%7)*24+d.getUTCHours()}
+ const out={};
+ for(const len in RD_LENS){const k=RD_LENS[len],sum=new Float64Array(168),cnt=new Uint32Array(168);
+  for(let j=0;j+k-1<n;j++){if(t[j+k-1]-t[j]!==(k-1)*300000||!(o[j]>0))continue;sum[hw[j]]+=Math.abs(c[j+k-1]/o[j]-1)*100;cnt[hw[j]]++}
+  out[len]=Array.from(sum,(s,h)=>cnt[h]?+(s/cnt[h]).toFixed(4):null)}
+ return out}
+async function rdRecalc(){
+ if(RD.busy)return;RD.busy=true;RD.err='';$('rdRe').disabled=true;drawRisk();
+ const t0=performance.now(),prog=NISSER.map(()=>0),d={};let from=Infinity,to=0,q=0;
+ const tick=()=>{const p=Math.round(prog.reduce((a,b)=>a+b,0)/prog.length*100);$('rdBar').style.width=p+'%';
+  $('rdSnap').textContent=`DOWNLOADING 4 WEEKS OF PRICES… ${p}% · ${((performance.now()-t0)/1000).toFixed(0)} s`};
+ tick();const clock=setInterval(tick,500);
+ const work=async()=>{while(q<NISSER.length){const i=q++,sym=NISSER[i].sym;let reqs=0;
+  try{const rows=await rdFetch(sym,()=>{reqs++;prog[i]=Math.min(.95,reqs/6);tick()});
+   if(rows.length>=288){d[sym]=rdCrunch(rows);from=Math.min(from,rows[0][0]);to=Math.max(to,rows[rows.length-1][0])}}catch(e){}
+  prog[i]=1;tick()}};
+ await Promise.all([work(),work(),work()]);
+ clearInterval(clock);const took=(performance.now()-t0)/1000;
+ RD.busy=false;$('rdRe').disabled=false;$('rdBar').style.width='0';
+ if(Object.keys(d).length){SNAP={made:Date.now(),from,to,took:+took.toFixed(1),d};try{localStorage.setItem(RD_KEY,JSON.stringify(SNAP))}catch(e){}}
+ else RD.err='COULD NOT LOAD PRICE HISTORY · showing '+(SNAP?'the old snapshot':'rough estimates')+' · try RECALC';
+ drawRisk()}
+{const mine=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return ''}})();
+ const z=[['Europe/Copenhagen','Copenhagen']];if(mine&&mine!=='Europe/Copenhagen')z.push([mine,'My time · '+mine]);
+ z.push(['Europe/London','London'],['America/New_York','New York'],['Asia/Tokyo','Tokyo'],['UTC','UTC']);
+ $('rdTz').innerHTML=z.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('')}
+$('rdTz').onchange=()=>{rdNow($('rdTz').value);drawRisk()};
+$('rdesk').addEventListener('click',e=>{const r=e.target.closest('[data-rd]'),c=e.target.closest('.hc');
+ if(r){RD.sel=+r.dataset.rd;drawRisk()}if(c){RD.sd=+c.dataset.d;RD.sb=+c.dataset.b;drawRisk()}});
+$('rdRe').onclick=rdRecalc;
+rdNow('Europe/Copenhagen');RD.sel=Math.max(0,NISSER.findIndex(h=>h.sym===S.lanes[0]));
+/* first visit in this browser: compute the snapshot once (after login); later visits just show it */
+{const boot=()=>{if(!SNAP)rdRecalc()};if($('lock'))onUnlock=boot;else boot()}
 
 drawSetup();
 setInterval(()=>{if(phase==='setup'||phase==='done')$('clock').textContent='CPH '+new Date().toLocaleTimeString('da-DK')},1000);

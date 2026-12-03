@@ -1,11 +1,11 @@
 # Nisse Race · Bigmantingsberg Terminal
 
-A julefrokost drinking game. Up to 10 nisser race on live 24/7 commodity prices (gold, silver, oil, natural gas …), indexed to 0% at the gun. The biggest relative gain wins.
+A julefrokost drinking game. Up to 11 nisser race on live 24/7 commodity prices (gold, silver, oil, natural gas …), indexed to 0% at the gun. The biggest relative gain wins.
 
 ## How to play
 
 1. Open the page on a laptop hooked up to the TV (or on a phone).
-2. **Setup:** pick 2–10 nisser (+ ADD NISSE / ×), add as many riders as you need (+ ADD RIDER), type their names, choose which nisse each rider backs and how many sips they bet. Pick a race length (10–15 min is best on weekends).
+2. **Setup:** pick 2–11 nisser (+ ADD NISSE / ×), add as many riders as you need (+ ADD RIDER), type their names, choose which nisse each rider backs and how many sips they bet. Pick a race length (10–15 min is best on weekends).
 3. **Load gate:** the page connects to live prices. When every nisse has a price, **fire the gun** (or press Space).
 4. **Checkpoints at ⅓ and ⅔:** backers of the nisse in last place drink 1 sip.
 5. **Final bell:** backers of the biggest gain hand out 2× their bet. Everyone else drinks their bet.
@@ -14,9 +14,20 @@ Sounds (in `sfx/`): an opening bell at the gun, a "CHECKPOINT" voice and a fart 
 
 Emojis: 🚀 mooning · 📈💰 stonks · 😴 no trades · 📉💨 leaking · 💩 crashing
 
+## Risk desk
+
+Under the LOAD GATE bar. It shows how much each nisse usually moves, so riders can pick a calm grandpa or a chaos nisse.
+
+- **Left:** all nisser at the picked time slot, grouped into classic commodities and crypto, with ticker, average move and a 💩 risk score (1–5).
+- **Right:** the picked nisse's stats, a weekday × 4-hour heatmap (Copenhagen time by default, other timezones in the dropdown) and one line on what the nisse actually is.
+
+How it is computed: the page downloads 4 weeks of 5-minute candles per ticker from Binance, replays every possible race of the chosen length, takes each one's absolute % move, and averages them by weekday and hour. The risk score uses the 10-minute move: under 0.05% = 1, under 0.10% = 2, under 0.18% = 3, under 0.30% = 4, else 5. It measures how much a nisse moves, not which way.
+
+The result is saved in the browser as a snapshot ("how they moved 5 Nov – 3 Dec") and is only recomputed when you click **RECALC**; the label shows how long the last computation took. If the history can't be loaded, the desk shows rough estimates and says so; a single ticker without history is tagged `EST`.
+
 ## Prices
 
-Live prices are the last trades on Binance USDⓈ-M perpetual contracts (public market-data WebSocket, no account needed): `XAUUSDT`, `XAGUSDT`, `CLUSDT`, `BZUSDT`, `NATGASUSDT`, plus crypto backups (`BTCUSDT`, `ETHUSDT`, `DOGEUSDT`). Platinum (`XPTUSDT`) and palladium (`XPDUSDT`) are unconfirmed symbols: if a nisse shows **NO DATA** at the gate, swap it.
+Live prices are the last trades on Binance USDⓈ-M perpetual contracts (public market-data WebSocket, no account needed): `XAUUSDT`, `XAGUSDT`, `CLUSDT`, `BZUSDT`, `NATGASUSDT`, plus crypto (`BTCUSDT`, `ETHUSDT`, `SOLUSDT`, `DOGEUSDT`). Platinum (`XPTUSDT`) and palladium (`XPDUSDT`) are unconfirmed symbols: if a nisse shows **NO DATA** at the gate, swap it.
 
 On weekends the real commodity markets are closed, so prices move only on crypto-exchange trading: small and jumpy. **Demo** mode uses fake prices for testing.
 
