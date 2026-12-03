@@ -238,19 +238,30 @@ $('toGate').onclick=()=>{
 
 /* ---------- feed ---------- */
 function feed(t,c){const f=$('feed');f.textContent=t;f.className='dot '+(c||'')}
-function stopFeed(){if(ws){ws.onclose=null;try{ws.close()}catch(e){}ws=null}clearInterval(demoT);demoT=null}
+function stopFeed(){(ws||[]).forEach(w=>{w.onclose=null;try{w.close()}catch(e){}});ws=null;clearInterval(demoT);demoT=null}
 function setPx(s,p){if(px[s]!==p)moved[s]=Date.now();px[s]=p}
 function connect(){
  stopFeed();
  if(S.mode==='demo'){S.lanes.forEach(s=>{if(!px[s])setPx(s,40+Math.random()*120)});feed('DEMO · FAKE PRICES','demo');
   demoT=setInterval(()=>S.lanes.forEach(s=>{if(Math.random()<.85)setPx(s,px[s]*Math.exp((Math.random()-.5)*0.0022))}),700);return}
  feed('CONNECTING…');
- try{ws=new WebSocket('wss://fstream.binance.com/stream?streams='+S.lanes.map(s=>s.toLowerCase()+'@aggTrade').join('/'))}
- catch(e){feed('FEED ERROR','bad');return}
- ws.onopen=()=>feed('LIVE · BINANCE PERPS','live');
- ws.onmessage=e=>{try{const d=JSON.parse(e.data).data,p=parseFloat(d&&d.p);if(d&&d.s&&p>0)setPx(d.s,p)}catch(err){}};
- ws.onerror=()=>feed('FEED PROBLEM','bad');
- ws.onclose=()=>{ws=null;feed('RECONNECTING…','bad');setTimeout(()=>{if(!ws&&(phase==='gate'||phase==='running'))connect()},2000)};
+ /* Binance USDⓈ-M streams are routed by path: bookTicker (best bid/ask) lives on /public,
+    aggTrade (trades) on /market. Unrouted URLs no longer push trade data. The price is the
+    mid of bid/ask when quotes arrive (moves even when nobody trades), else the last trade. */
+ const lc=S.lanes.map(s=>s.toLowerCase());
+ const urls=['wss://fstream.binance.com/public/stream?streams='+lc.map(s=>s+'@bookTicker').join('/'),
+             'wss://fstream.binance.com/market/stream?streams='+lc.map(s=>s+'@aggTrade').join('/')];
+ const quoted={};let open=0,dead=false;ws=[];
+ const retry=()=>{if(dead)return;dead=true;stopFeed();feed('RECONNECTING…','bad');
+  setTimeout(()=>{if(!ws&&(phase==='gate'||phase==='running'))connect()},2000)};
+ urls.forEach(u=>{let w;try{w=new WebSocket(u)}catch(e){feed('FEED ERROR','bad');return}
+  ws.push(w);
+  w.onopen=()=>{open++;feed('LIVE · BINANCE PERPS','live')};
+  w.onmessage=e=>{try{const d=JSON.parse(e.data).data;if(!d||!d.s)return;
+   if(d.e==='bookTicker'){const b=parseFloat(d.b),a=parseFloat(d.a);if(b>0&&a>0){quoted[d.s]=1;setPx(d.s,(a+b)/2)}}
+   else{const p=parseFloat(d.p);if(p>0&&!quoted[d.s])setPx(d.s,p)}}catch(err){}};
+  w.onerror=()=>feed('FEED PROBLEM','bad');
+  w.onclose=retry});
 }
 
 /* ---------- helpers ---------- */
