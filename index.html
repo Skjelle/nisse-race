@@ -437,13 +437,13 @@ function pop(i,e,up,big){const p=endPos[i];if(!p)return;const s=document.createE
 /* ---------- sound effects (files in sfx/) ----------
    Opening bell at the gun, "CHECKPOINT" + fart at each checkpoint, closing bell at the end.
    The music is turned down while an effect plays. */
-const SFX={};['open-bell','close-bell','checkpoint','fart'].forEach(k=>{const a=new Audio('sfx/'+k+'.mp3');a.preload='auto';SFX[k]=a});
+const SFX={};['open-bell','close-bell','checkpoint','fart','lap-bell'].forEach(k=>{const a=new Audio('sfx/'+k+'.mp3');a.preload='auto';SFX[k]=a});
 let ducks=0;
 function duck(on){ducks=Math.max(0,ducks+(on?1:-1));try{if(yt&&ytOk)yt.setVolume(ducks?20:100)}catch(e){}}
-function sfx(k,after){const a=SFX[k];let fin=false;
- const end=()=>{if(fin)return;fin=true;a.removeEventListener('ended',end);duck(false);if(after)after()};
+function sfx(k,after,soft){const a=SFX[k];let fin=false;   /* soft: a short sound that plays over the music without turning it down */
+ const end=()=>{if(fin)return;fin=true;a.removeEventListener('ended',end);if(!soft)duck(false);if(after)after()};
  try{a.pause();a.currentTime=0}catch(e){}
- duck(true);a.addEventListener('ended',end);
+ if(!soft)duck(true);a.addEventListener('ended',end);
  const p=a.play();if(p&&p.catch)p.catch(()=>setTimeout(end,600));     /* sound blocked or file missing: carry on */
  setTimeout(end,(isFinite(a.duration)&&a.duration?a.duration*1000:6000)+900); /* safety net */
  return a}
@@ -501,7 +501,7 @@ function tick(){
     { /* close the lap on the chart with its final values, then regroup every nisse at 0% for the next lap */
      const end=Math.min(D,(lapIdx+1)*L),lastP=hist[hist.length-1];
      if(lastP&&(lastP.lap||0)===lapIdx){lastP.t=Math.min(lastP.t,end);lastP.g=lapMove.slice()}
-     if(nowLap<total)hist.push({t:nowLap*L,g:S.lanes.map(()=>0),lap:nowLap})}
+     if(nowLap<total){hist.push({t:nowLap*L,g:S.lanes.map(()=>0),lap:nowLap});sfx('lap-bell',null,true)}}  /* one ding per lap; the last lap ends on the closing bell */
     lapIdx=nowLap;lapP0=Object.assign({},px);lapMove=S.lanes.map(()=>0);st=standings();drawChart()}
    drawTrack(el,L,total)}
   /* a lead change only counts once the new leader has held it for 5 s, so near-ties don't spam the log */
