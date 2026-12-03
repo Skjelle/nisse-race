@@ -435,19 +435,32 @@ function pop(i,e,up,big){const p=endPos[i];if(!p)return;const s=document.createE
  $('fx').appendChild(s);setTimeout(()=>s.remove(),2500)}
 
 /* ---------- sound effects (files in sfx/) ----------
-   Opening bell at the gun, "CHECKPOINT" + fart at each checkpoint, closing bell at the end.
-   The music is turned down while an effect plays. */
-const SFX={};['open-bell','close-bell','checkpoint','fart','lap-bell'].forEach(k=>{const a=new Audio('sfx/'+k+'.mp3');a.preload='auto';SFX[k]=a});
-let ducks=0;
+   Opening bell at the gun, a ding per lap, "CHECKPOINT" + fart at each checkpoint, closing bell at the end.
+   Sounds are decoded once and played through the Web Audio engine, which replays short sounds reliably
+   (plain audio elements sometimes stay silent when the same sound is replayed, notably in Safari).
+   A plain audio element is the fallback when the engine isn't available (local file, sound still loading).
+   The music is turned down while an effect plays, except for "soft" sounds. */
+const SFXN=['open-bell','close-bell','checkpoint','fart','lap-bell'],SFX={},BUF={},liveSrc=new Set();
+let actx=null,ducks=0;
+try{const AC=window.AudioContext||window.webkitAudioContext;if(AC&&location.protocol!=='file:'){actx=new AC();
+ SFXN.forEach(k=>fetch('sfx/'+k+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((ok,no)=>actx.decodeAudioData(b,ok,no))).then(buf=>{BUF[k]=buf}).catch(()=>{}))}}catch(e){actx=null}
+/* browsers only let the sound engine start from a click or key press */
+const audioUnlock=()=>{if(actx&&actx.state!=='running'){try{const p=actx.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}}};
+['pointerdown','keydown','touchstart','click'].forEach(ev=>document.addEventListener(ev,audioUnlock,true));
 function duck(on){ducks=Math.max(0,ducks+(on?1:-1));try{if(yt&&ytOk)yt.setVolume(ducks?20:100)}catch(e){}}
-function sfx(k,after,soft){const a=SFX[k];let fin=false;   /* soft: a short sound that plays over the music without turning it down */
- const end=()=>{if(fin)return;fin=true;a.removeEventListener('ended',end);if(!soft)duck(false);if(after)after()};
+function sfx(k,after,soft){let fin=false;
+ const end=()=>{if(fin)return;fin=true;if(!soft)duck(false);if(after)after()};
+ if(!soft)duck(true);
+ if(actx&&actx.state==='running'&&BUF[k]){
+  const src=actx.createBufferSource();src.buffer=BUF[k];src.connect(actx.destination);
+  src.onended=()=>{liveSrc.delete(src);end()};liveSrc.add(src);src.start();
+  setTimeout(end,BUF[k].duration*1000+900);return}                      /* safety net */
+ const a=SFX[k]||(SFX[k]=new Audio('sfx/'+k+'.mp3'));
  try{a.pause();a.currentTime=0}catch(e){}
- if(!soft)duck(true);a.addEventListener('ended',end);
+ a.addEventListener('ended',end,{once:true});
  const p=a.play();if(p&&p.catch)p.catch(()=>setTimeout(end,600));     /* sound blocked or file missing: carry on */
- setTimeout(end,(isFinite(a.duration)&&a.duration?a.duration*1000:6000)+900); /* safety net */
- return a}
-function hush(){Object.values(SFX).forEach(a=>{try{a.pause()}catch(e){}})}
+ setTimeout(end,(isFinite(a.duration)&&a.duration?a.duration*1000:6000)+900)}
+function hush(){liveSrc.forEach(s=>{try{s.onended=null;s.stop()}catch(e){}});liveSrc.clear();Object.values(SFX).forEach(a=>{try{a.pause()}catch(e){}})}
 
 /* ---------- race ---------- */
 function toGate(){
