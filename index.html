@@ -326,7 +326,7 @@ S.players.forEach(p=>{if(!(p.l>=0&&p.l<S.lanes.length))p.l=0});
 const save=()=>{try{localStorage.setItem('nisserace',JSON.stringify(S))}catch(e){}};
 
 let steps=[],lapIdx=0,lapP0={},lapNorm=[],lapMove=[],lapWins=[];
-const lapSec=()=>S.dur<=5?15:S.dur<=15?30:60,isLap=()=>S.type==='lap';
+const lapSec=()=>S.dur<=5?20:S.dur<=15?30:60,isLap=()=>S.type==='lap';
 let phase='setup',px={},p0={},moved={},t0=0,ws=null,demoT=null,loopT=null,cps=[],gateAt=0,hist=[],finalG=null,lock=null,lastSample=0;
 let endPos=[],lastFx=[],leader=null,cand=null,candAt=0,scaleM=0.01;
 let cur='setup',armed=false,playing=null,music=true;
@@ -481,7 +481,7 @@ function tick(){
  if(cur==='race')placeRadio();
  $('clock').textContent='CPH '+new Date().toLocaleTimeString('da-DK');
  if(phase!=='gate'&&phase!=='running')return;
- let st=standings();const missing=S.lanes.filter(s=>!px[s]);
+ let st=standings(),ending=false;const missing=S.lanes.filter(s=>!px[s]);
  if(phase==='running'){
   const el=now-t0,D=S.dur*60000;
   if(now-lastSample>=500){lastSample=now;hist.push(isLap()?{t:Math.min(el,D),g:S.lanes.map(s=>(lapP0[s]&&px[s])?(px[s]/lapP0[s]-1)*100:0),lap:lapIdx}:{t:Math.min(el,D),g:S.lanes.map(s=>gain(s))})}
@@ -512,7 +512,7 @@ function tick(){
   $('timer').textContent=fT(D-el);$('progFill').style.width=Math.min(100,el/D*100)+'%';
   $('status').textContent=(st[0].g===0&&!st[0].st)?'RUNNING':'RUNNING · '+N(st[0].s).tk+' LEADS';
   [1,2].forEach(n=>{if(!cps.includes(n)&&el>=D*n/3){cps.push(n);checkpoint(n,st)}});
-  if(el>=D){finish();return}
+  if(el>=D)ending=true;
  }
  $('thLast').textContent=phase==='running'&&isLap()?'STEPS':'LAST';
  $('board').innerHTML=st.map((x,r)=>{const h=N(x.s),b=backers(x.i).map(p=>esc(p.n)+(p.x?' 🥃':'')).join(', ')||'no riders';
@@ -527,11 +527,12 @@ function tick(){
   $('status').textContent=ok?'GATE · ALL NISSER READY':'GATE · WAITING FOR '+missing.map(s=>N(s).tk).join(', ');
   $('start').disabled=!ok&&!late;$('start').textContent=ok?'FIRE THE GUN ▸':late?'FIRE ANYWAY ▸':'WAITING…';
  }
+ if(ending)finish();
 }
 function drawTrack(el,L,total){
- const lap=Math.min(total,lapIdx+1),into=Math.min(L,el-lapIdx*L),top=Math.max(4,Math.max(...steps)+1),cell=100/top;
+ const over=lapIdx>=total,lap=Math.min(total,lapIdx+1),into=over?L:Math.min(L,el-lapIdx*L),top=Math.max(4,Math.max(...steps)+1),cell=100/top;
  const adj=lapMove.map((m,i)=>m/lapNorm[i]),best=Math.max(...adj),moved=lapMove.some(m=>m!==0);
- $('track').innerHTML=`<div class="lapbar"><b>LAP ${lap}/${total}</b><span class="n">${fT(L-into)}</span><span class="lp"><i style="width:${Math.min(100,into/L*100)}%"></i></span><span class="dim">best % move of each lap takes a step${S.hcap&&S.mode!=='demo'?' · handicap on':''}</span></div>`+
+ $('track').innerHTML=`<div class="lapbar"><b>LAP ${lap}/${total}</b><span class="n">${over?'DONE':fT(L-into)}</span><span class="lp"><i style="width:${Math.min(100,into/L*100)}%"></i></span><span class="dim">best % move of each lap takes a step${S.hcap&&S.mode!=='demo'?' · handicap on':''}</span></div>`+
   S.lanes.map((s,i)=>{const h=N(s),w=Math.min(100,steps[i]/top*100),lead=moved&&adj[i]===best;
    return `<div class="ln${lead?' lapl':''}"><div class="who" style="color:${h.col}">${h.name}</div>
     <div class="rail"><div class="gr" style="background-image:repeating-linear-gradient(90deg,transparent 0 calc(${cell}% - 1px),#3a3a3a calc(${cell}% - 1px) ${cell}%)"></div><div class="fl" style="width:${w}%;background:${h.col}"></div><svg viewBox="0 0 40 50" style="left:${w}%" aria-hidden="true">${nisseInner(h)}</svg></div>
