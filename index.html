@@ -163,7 +163,8 @@ td svg{width:24px;height:30px;vertical-align:middle;margin-right:6px}
 .radio .ph span{display:flex;gap:4px}
 .radio .ph button{min-height:30px;padding:0 10px;font-size:12px}
 .radio .vid{aspect-ratio:16/9;background:#000;display:grid;place-items:center;color:var(--dim);font-size:13px;text-align:center;padding:0}
-.radio iframe{width:100%;height:100%;border:0;display:block}
+.radio iframe,.radio #ytp{width:100%;height:100%;border:0;display:block}
+.radio .vid{display:block}
 .radio.min{width:200px}
 .radio .np{padding:6px 10px;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 main{padding-bottom:240px}
@@ -421,21 +422,37 @@ $('again').onclick=toGate;
 $('edit').onclick=()=>{phase='setup';drawSetup();show('setup')};
 
 /* ---------- BMB radio: one looping YouTube track per tab ----------
-   Browsers only allow sound after the first click, so the player loads on the first interaction. */
+   Starts at once, muted (the only autoplay browsers allow), and unmutes on the first click or key.
+   Needs to be opened from a web address (GitHub Pages); YouTube refuses local files (Error 153). */
 const TR={setup:{id:'p1qmeSPgWGs',t:'Snit a Little Bittle'},race:{id:'Lhka0pjBzAQ',t:'Støvle Dance'},settle:{id:'kdsrKXCOFrw',t:'It’s Hard to Be a Nissemand'}};
-function play(){
- const t=TR[cur];
- $('rOn').textContent=music?'MUSIC ON':'MUSIC OFF';
- $('rNp').textContent=(music?'♪ NOW PLAYING · ':'MUSIC OFF · ')+t.t+' · on repeat';
- if(!music||!armed){playing=null;$('rVid').textContent=music?'Click anywhere to start the music':'Music is off';return}
- if(playing===t.id)return;playing=t.id;
- $('rVid').innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${t.id}?autoplay=1&loop=1&playlist=${t.id}&rel=0&playsinline=1" title="${esc(t.t)}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+let yt=null,ytReady=false,ytOk=false;
+function label(){
+ const t=TR[cur];$('rOn').textContent=music?'MUSIC ON':'MUSIC OFF';
+ $('rNp').textContent=!music?'MUSIC OFF · '+t.t:location.protocol==='file:'?'Open the GitHub Pages link: YouTube won’t play in a local file':
+  (armed?'♪ NOW PLAYING · ':'🔇 MUTED · click anywhere for sound · ')+t.t;
 }
-const arm=e=>{if(armed||(e&&e.target.closest&&e.target.closest('#rOn')))return;armed=true;play()};
-document.addEventListener('click',arm,true);document.addEventListener('keydown',arm,true);
-$('rOn').onclick=()=>{armed=true;music=!music;try{localStorage.setItem('nr-music',music?'on':'off')}catch(e){}play()};
+function play(){
+ label();
+ if(!ytReady)return;
+ const t=TR[cur];
+ if(!music){if(yt&&ytOk)yt.pauseVideo();return}
+ if(!yt){$('rVid').innerHTML='<div id="ytp"></div>';playing=t.id;
+  yt=new YT.Player('ytp',{width:'100%',height:'100%',videoId:t.id,
+   playerVars:{autoplay:1,mute:armed?0:1,rel:0,playsinline:1,origin:location.protocol==='file:'?undefined:location.origin},
+   events:{onReady:e=>{ytOk=true;if(armed)e.target.unMute();else e.target.mute();e.target.playVideo()},
+    onStateChange:e=>{if(e.data===0){e.target.seekTo(0);e.target.playVideo()}}}});
+  return}
+ if(!ytOk)return;
+ if(playing!==t.id){playing=t.id;yt.loadVideoById(t.id)}else yt.playVideo();
+ if(armed)yt.unMute();
+}
+window.onYouTubeIframeAPIReady=()=>{ytReady=true;play()};
+{const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';sc.onerror=()=>{$('rVid').textContent='YouTube could not load'};document.head.appendChild(sc)}
+const arm=e=>{if(armed||(e&&e.target.closest&&e.target.closest('#rOn')))return;armed=true;if(yt&&ytOk&&music){yt.unMute();yt.playVideo()}label()};
+['pointerdown','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,arm,true));
+$('rOn').onclick=()=>{armed=true;music=!music;try{localStorage.setItem('nr-music',music?'on':'off')}catch(e){}if(music&&yt&&ytOk)yt.unMute();play()};
 $('rMin').onclick=()=>{const r=$('radio');r.classList.toggle('min');$('rMin').textContent=r.classList.contains('min')?'+':'–'};
-play();
+$('rVid').textContent='Loading BMB Radio…';label();
 
 drawSetup();
 setInterval(()=>{if(phase==='setup'||phase==='done')$('clock').textContent='CPH '+new Date().toLocaleTimeString('da-DK')},1000);
