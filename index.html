@@ -93,12 +93,8 @@ main{padding:10px 12px 24px}
   <div class="panel"><div class="ph">RACE PARAMETERS</div><div class="pb">
    <div class="dim">DURATION</div><div class="seg" id="dur"></div>
    <div class="dim">PRICE SOURCE</div><div class="seg" id="mode"></div>
-   <ol class="rules">
-    <li>Every nisse is indexed to <b>0.000%</b> at the gun and races on <b>relative gain</b>.</li>
-    <li>At <b>⅓</b> and <b>⅔</b> of the race, backers of the nisse in last place drink <b>1 sip</b>.</li>
-    <li>At the bell, backers of the biggest gain hand out <b>2× their bet</b>. Everyone else drinks their bet.</li>
-    <li>Feeling brave? Add a <b>🥃 snaps</b> to your bet. Win: hand it out. Lose: drink it.</li>
-   </ol>
+   <div class="dim">RACE TYPE</div><div class="seg" id="rtype"></div>
+   <ol class="rules" id="rules"></ol>
    <div class="legend"><span class="emo">🚀</span> mooning · <span class="emo">📈💰</span> stonks · <span class="emo">😴</span> no trades · <span class="emo">📉💨</span> leaking · <span class="emo">💩</span> crashing</div></div></div>
  </div>
  <div class="cmd"><button class="go" id="toGate">LOAD GATE ▸</button><span class="dim">Connects to live prices and lines up the nisser</span><span class="warn" id="setupWarn"></span></div>
@@ -187,6 +183,19 @@ td svg{width:24px;height:30px;vertical-align:middle;margin-right:6px}
 .nm{display:flex;align-items:center}
 .bk{color:var(--dim);font-size:12px}
 .mood{font-size:20px;text-align:center;width:34px}
+.fig.lapm{height:clamp(300px,46vh,560px)}
+.track{border-top:1px solid var(--line);padding:10px 12px;display:grid;gap:8px}
+.lapbar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.lapbar b{color:var(--amb);font-size:16px}
+.lapbar .lp{flex:1 1 120px;height:6px;background:#1a1a1a}.lapbar .lp i{display:block;height:6px;background:var(--amb)}
+.ln{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) minmax(0,150px);gap:10px;align-items:center}
+.ln .who{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rail{position:relative;height:30px}
+.rail .gr{position:absolute;left:0;right:0;top:11px;height:8px;background-color:#141414}
+.rail .fl{position:absolute;left:0;top:11px;height:8px;transition:width .5s}
+.rail svg{position:absolute;top:0;width:24px;height:30px;margin-left:-12px;transition:left .5s}
+.ln .rt{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.ln .rt b{color:var(--amb);font-size:18px}
+.ln .rt small{display:block;font-size:12px;color:var(--dim)}.ln.lapl .rt small{color:var(--up)}
+@media(max-width:600px){.ln{grid-template-columns:minmax(0,96px) minmax(0,1fr) minmax(0,92px)}}
 .flash{background:var(--red);color:#fff;padding:10px 12px;font-weight:700}
 .log{max-height:200px;overflow:auto;font-size:13px}.log div{padding:3px 0;border-bottom:1px solid #161616}
 @media(max-width:980px){.race{grid-template-columns:minmax(0,1fr)}}
@@ -195,13 +204,14 @@ td svg{width:24px;height:30px;vertical-align:middle;margin-right:6px}
  <div class="race">
   <div class="panel"><div class="ph">NRCE · RELATIVE PERFORMANCE <small id="sub">indexed to 0% at the gun</small></div>
    <div class="fig"><svg id="chart" role="img" aria-label="Relative performance chart"></svg><div class="fx" id="fx"></div>
-    <div class="lineup" id="lineup"><h3>TODAY'S FIELD · AWAITING THE GUN</h3><div class="lu" id="lu"></div></div></div></div>
+    <div class="lineup" id="lineup"><h3>TODAY'S FIELD · AWAITING THE GUN</h3><div class="lu" id="lu"></div></div></div>
+   <div class="track hide" id="track"></div></div>
   <div class="side">
    <div class="panel"><div class="ph">RACE CLOCK <small id="status">GATE</small></div><div class="pb">
     <div class="clockbox"><div class="timer" id="timer">5:00</div><button class="go" id="start" style="background:var(--amb);color:#000;font-weight:700;border-color:var(--amb)">FIRE THE GUN ▸</button></div>
     <div class="prog" id="prog"><i id="progFill"></i></div></div></div>
    <div class="panel"><div class="ph">LEADERBOARD <small>chg since gun</small></div>
-    <table><thead><tr><th>#</th><th>NISSE</th><th></th><th class="n">LAST</th><th class="n">CHG</th></tr></thead><tbody id="board"></tbody></table></div>
+    <table><thead><tr><th>#</th><th>NISSE</th><th></th><th class="n" id="thLast">LAST</th><th class="n">CHG</th></tr></thead><tbody id="board"></tbody></table></div>
    <div class="flash hide" id="flash"></div>
    <div class="panel"><div class="ph">EVENTS</div><div class="pb log" id="log"><div class="dim">No events yet</div></div></div>
    <div id="radioSlot"></div>
@@ -309,12 +319,14 @@ function nisseInner(h){
 const icon=h=>`<svg viewBox="0 0 40 50" aria-hidden="true">${nisseInner(h)}</svg>`;
 
 /* ---------- state ---------- */
-let S={dur:10,mode:'live',lanes:['XAUUSDT','XAGUSDT','CLUSDT','NATGASUSDT'],
+let S={dur:10,mode:'live',type:'classic',lanes:['XAUUSDT','XAGUSDT','CLUSDT','NATGASUSDT'],
  players:[{n:'',l:0,s:3},{n:'',l:1,s:3},{n:'',l:2,s:3},{n:'',l:3,s:3}]};
 try{const v=JSON.parse(localStorage.getItem('nisserace')||'null');if(v&&Array.isArray(v.lanes)&&Array.isArray(v.players))S=Object.assign(S,v)}catch(e){}
 S.players.forEach(p=>{if(!(p.l>=0&&p.l<S.lanes.length))p.l=0});
 const save=()=>{try{localStorage.setItem('nisserace',JSON.stringify(S))}catch(e){}};
 
+let steps=[],lapIdx=0,lapP0={},lapNorm=[],lapMove=[];
+const lapSec=()=>S.dur<=5?15:S.dur<=15?30:60,isLap=()=>S.type==='lap';
 let phase='setup',px={},p0={},moved={},t0=0,ws=null,demoT=null,loopT=null,cps=[],gateAt=0,hist=[],finalG=null,lock=null,lastSample=0;
 let endPos=[],lastFx=[],leader=null,cand=null,candAt=0,scaleM=0.01;
 let cur='setup',armed=false,playing=null,music=true;
@@ -334,6 +346,16 @@ function drawSetup(){
   <button class="snap" data-px="${i}" aria-pressed="${!!p.x}" title="Also bet 1 snaps">🥃 +1 SNAPS</button></div>`).join('')+(S.players.length<12?'<button class="add" data-addp="1">+ ADD RIDER</button>':'');
  $('dur').innerHTML=[3,5,10,15,30].map(m=>`<button data-dur="${m}" aria-pressed="${m===S.dur}">${m} MIN</button>`).join('');
 drawRisk();
+ $('rtype').innerHTML=[['classic','CLASSIC · % GAIN'],['lap','LAP RACE · STEPS']].map(([k,t])=>`<button data-rtype="${k}" aria-pressed="${k===S.type}">${t}</button>`).join('');
+ $('rules').innerHTML=(S.type==='lap'?[
+  `The race is split into <b>${lapSec()}-second laps</b>. Every lap starts from zero, and the nisse that <b>rises most in that lap takes one step</b>. A lap where nobody rises gives no step.`,
+  `Lap moves are judged against each nisse's <b>normal movement</b> (risk desk), so calm nisser can win laps too.`,
+  `At <b>⅓</b> and <b>⅔</b> of the race, backers of the nisse with the fewest steps drink <b>1 sip</b>.`,
+  `At the bell, backers of the nisse with the <b>most steps</b> hand out <b>2× their bet</b>. Everyone else drinks their bet. Ties are settled by % gain since the gun.`]:[
+  `Every nisse is indexed to <b>0.000%</b> at the gun and races on <b>relative gain</b>.`,
+  `At <b>⅓</b> and <b>⅔</b> of the race, backers of the nisse in last place drink <b>1 sip</b>.`,
+  `At the bell, backers of the biggest gain hand out <b>2× their bet</b>. Everyone else drinks their bet.`])
+  .concat(['Feeling brave? Add a <b>🥃 snaps</b> to your bet. Win: hand it out. Lose: drink it.']).map(t=>`<li>${t}</li>`).join('');
  $('mode').innerHTML=[['live','LIVE · BINANCE'],['demo','DEMO · FAKE']].map(([k,t])=>`<button data-mode="${k}" aria-pressed="${k===S.mode}">${t}</button>`).join('');
 }
 $('setup').addEventListener('change',e=>{const t=e.target;
@@ -349,7 +371,8 @@ $('setup').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  if(b.dataset.px!=null){const p=S.players[+b.dataset.px];p.x=!p.x;save();drawSetup()}
  if(b.dataset.ps!=null){const p=S.players[+b.dataset.ps];p.s=Math.max(1,Math.min(20,p.s+(+b.dataset.d)));save();drawSetup()}
  if(b.dataset.dur){S.dur=+b.dataset.dur;save();drawSetup()}
- if(b.dataset.mode){S.mode=b.dataset.mode;save();drawSetup()}});
+ if(b.dataset.mode){S.mode=b.dataset.mode;save();drawSetup()}
+ if(b.dataset.rtype){S.type=b.dataset.rtype;save();drawSetup()}});
 const riders=()=>S.players.map((p,i)=>({...p,n:p.n.trim()||('RIDER '+(i+1))}));
 $('toGate').onclick=()=>{
  if(new Set(S.lanes).size<S.lanes.length){$('setupWarn').textContent='Two lanes have the same nisse. Pick different ones.';return}
@@ -392,7 +415,8 @@ const cls=g=>g>0?'up':g<0?'down':'dim';
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 function show(id){cur=id;play();['setup','race','settle'].forEach(x=>$(x).classList.toggle('hide',x!==id));
  $('tSetup').className=id==='setup'?'on':'';$('tRace').className=id==='race'?'on':'';$('tSettle').className=id==='settle'?'on':'';window.scrollTo(0,0);placeRadio()}
-function standings(){return S.lanes.map((s,i)=>({i,s,g:finalG?finalG[i]:gain(s)})).sort((a,b)=>b.g-a.g)}
+function standings(){return S.lanes.map((s,i)=>({i,s,g:finalG?finalG[i]:gain(s),st:isLap()?(steps[i]||0):0})).sort((a,b)=>(b.st-a.st)||(b.g-a.g))}
+const same=(a,b)=>a.st===b.st&&a.g===b.g;
 function backers(i){return riders().filter(p=>p.l===i)}
 function addLog(t){const l=$('log');if(l.firstChild&&l.firstChild.classList&&l.firstChild.classList.contains('dim'))l.innerHTML='';
  const d=document.createElement('div');d.textContent=new Date().toLocaleTimeString('da-DK')+'  '+t;l.prepend(d)}
@@ -425,7 +449,7 @@ function hush(){Object.values(SFX).forEach(a=>{try{a.pause()}catch(e){}})}
 
 /* ---------- race ---------- */
 function toGate(){
- phase='gate';px={};p0={};moved={};cps=[];hist=[];finalG=null;gateAt=Date.now();lastSample=0;endPos=[];lastFx=[];leader=null;cand=null;scaleM=0.01;
+ phase='gate';steps=S.lanes.map(()=>0);lapIdx=0;lapMove=[];$('track').classList.add('hide');document.querySelector('.fig').classList.toggle('lapm',isLap());px={};p0={};moved={};cps=[];hist=[];finalG=null;gateAt=Date.now();lastSample=0;endPos=[];lastFx=[];leader=null;cand=null;scaleM=0.01;
  $('log').innerHTML='<div class="dim">No events yet</div>';$('flash').classList.add('hide');$('fx').innerHTML='';
  $('timer').textContent=fT(S.dur*60000);$('progFill').style.width='0';
  $('lu').innerHTML=S.lanes.map(s=>{const h=N(s);return `<div>${icon(h)}<b style="color:${h.col}">${h.name}</b><span class="dim">${h.tk}</span><small>${esc(h.bio)}</small></div>`}).join('');
@@ -438,7 +462,11 @@ function fire(){
  if(phase!=='gate'||$('start').disabled)return;
  S.lanes.forEach(s=>{if(px[s])p0[s]=px[s]});
  t0=Date.now();phase='running';hist=[{t:0,g:S.lanes.map(()=>0)}];
- $('start').classList.add('hide');$('lineup').classList.add('hide');addLog('🔔 OPENING BELL · '+S.dur+' MIN RACE');sfx('open-bell');
+ if(isLap()){ /* each nisse's normal 10-min move right now (risk desk); demo prices all move alike */
+  const d=new Date(),hw=((d.getUTCDay()+6)%7)*24+d.getUTCHours();
+  lapNorm=S.lanes.map(s=>{const i=NISSER.findIndex(h=>h.sym===s);return S.mode==='demo'||i<0?1:Math.max(1e-4,rdHour(i,hw,10))});
+  steps=S.lanes.map(()=>0);lapIdx=0;lapP0=Object.assign({},px);$('track').classList.remove('hide')}
+ $('start').classList.add('hide');$('lineup').classList.add('hide');addLog('🔔 OPENING BELL · '+S.dur+' MIN '+(isLap()?'LAP RACE':'RACE'));sfx('open-bell');
  if(navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{lock=l}).catch(()=>{});
  tick();
 }
@@ -451,7 +479,7 @@ function tick(){
  if(cur==='race')placeRadio();
  $('clock').textContent='CPH '+new Date().toLocaleTimeString('da-DK');
  if(phase!=='gate'&&phase!=='running')return;
- const st=standings(),missing=S.lanes.filter(s=>!px[s]);
+ let st=standings();const missing=S.lanes.filter(s=>!px[s]);
  if(phase==='running'){
   const el=now-t0,D=S.dur*60000;
   if(now-lastSample>=500){lastSample=now;hist.push({t:Math.min(el,D),g:S.lanes.map(s=>gain(s))})}
@@ -461,19 +489,30 @@ function tick(){
    if(Math.abs(r)>.04&&now-(lastFx[i]||0)>1600){lastFx[i]=now;
     if(r>.15)pop(i,pick(['🚀','🚀','💰','🤑']),true,true);else if(r>0)pop(i,pick(['📈','💰','💸']),true);
     else if(r<-.15)pop(i,pick(['💩','💩','📉']),false,true);else pop(i,pick(['📉','💨','💨']),false)}});
+  if(isLap()){const L=lapSec()*1000,total=Math.round(D/L),nowLap=Math.min(total,Math.floor(el/L));
+   lapMove=S.lanes.map((s,i)=>(lapP0[s]&&px[s])?(px[s]/lapP0[s]-1)*100:0);
+   if(nowLap>lapIdx){ /* lap over: the best riser, measured against its normal movement, takes a step */
+    const adj=lapMove.map((m,i)=>m/lapNorm[i]),best=Math.max(...adj);
+    if(best>0){S.lanes.forEach((s,i)=>{if(adj[i]===best){steps[i]++;pop(i,'🚀',true,true);
+      addLog(`LAP ${lapIdx+1}/${total} · ${N(s).name.toUpperCase()} STEPS (${fG(lapMove[i])}) · ${steps[i]} STEP${steps[i]===1?'':'S'}`)}})}
+    else addLog(`LAP ${lapIdx+1}/${total} · NOBODY ROSE · NO STEP`);
+    lapIdx=nowLap;lapP0=Object.assign({},px);lapMove=S.lanes.map(()=>0);st=standings()}
+   drawTrack(el,L,total)}
   /* a lead change only counts once the new leader has held it for 5 s, so near-ties don't spam the log */
-  if(st[0].g!==0&&st[0].i!==leader){
+  if((st[0].g!==0||st[0].st>0)&&st[0].i!==leader){
    if(cand!==st[0].i){cand=st[0].i;candAt=now}
    else if(now-candAt>=5000){if(leader!=null){addLog('🚀 '+N(st[0].s).name.toUpperCase()+' TAKES THE LEAD');pop(st[0].i,'🚀',true,true)}leader=st[0].i}
   }else cand=null;
   $('timer').textContent=fT(D-el);$('progFill').style.width=Math.min(100,el/D*100)+'%';
-  $('status').textContent=st[0].g===0?'RUNNING':'RUNNING · '+N(st[0].s).tk+' LEADS';
+  $('status').textContent=(st[0].g===0&&!st[0].st)?'RUNNING':'RUNNING · '+N(st[0].s).tk+' LEADS';
   [1,2].forEach(n=>{if(!cps.includes(n)&&el>=D*n/3){cps.push(n);checkpoint(n,st)}});
   if(el>=D){finish();return}
  }
+ $('thLast').textContent=phase==='running'&&isLap()?'STEPS':'LAST';
  $('board').innerHTML=st.map((x,r)=>{const h=N(x.s),b=backers(x.i).map(p=>esc(p.n)+(p.x?' 🥃':'')).join(', ')||'no riders';
-  const last=px[x.s]?fP(px[x.s]):(now-gateAt>15000?'<span class="down">NO DATA</span>':'<span class="dim">…</span>');
-  return `<tr class="${phase==='running'&&r===0&&x.g!==0?'lead':''}"><td class="amb">${phase==='running'?r+1:'–'}</td>
+  let last=px[x.s]?fP(px[x.s]):(now-gateAt>15000?'<span class="down">NO DATA</span>':'<span class="dim">…</span>');
+  if(phase==='running'&&isLap())last=`<b class="amb">${x.st}</b>`;
+  return `<tr class="${phase==='running'&&r===0&&(x.g!==0||x.st>0)?'lead':''}"><td class="amb">${phase==='running'?r+1:'–'}</td>
    <td><div class="nm">${icon(h)}<div>${h.name}<div class="bk">${h.tk} · ${b}</div></div></div></td><td class="mood emo">${mood(x.i)}</td>
    <td class="n">${last}</td><td class="n ${cls(x.g)}">${fG(x.g)}</td></tr>`}).join('');
  $('tape').innerHTML=S.lanes.map((s,i)=>{const g=gain(s);return `<span><span class="emo">${mood(i)}</span> <span class="amb">${N(s).tk}</span> ${px[s]?fP(px[s]):'—'} <span class="${cls(g)}">${fG(g)}</span></span>`}).join('')+'<span class="dim">NISSE RACE · BIGMANTINGSBERG TERMINAL · SKÅL</span>';
@@ -483,9 +522,18 @@ function tick(){
   $('start').disabled=!ok&&!late;$('start').textContent=ok?'FIRE THE GUN ▸':late?'FIRE ANYWAY ▸':'WAITING…';
  }
 }
+function drawTrack(el,L,total){
+ const lap=Math.min(total,lapIdx+1),into=Math.min(L,el-lapIdx*L),top=Math.max(4,Math.max(...steps)+1),cell=100/top;
+ const adj=lapMove.map((m,i)=>m/lapNorm[i]),best=Math.max(...adj);
+ $('track').innerHTML=`<div class="lapbar"><b>LAP ${lap}/${total}</b><span class="n">${fT(L-into)}</span><span class="lp"><i style="width:${Math.min(100,into/L*100)}%"></i></span><span class="dim">best riser of each lap takes a step</span></div>`+
+  S.lanes.map((s,i)=>{const h=N(s),w=Math.min(100,steps[i]/top*100),lead=best>0&&adj[i]===best;
+   return `<div class="ln${lead?' lapl':''}"><div class="who" style="color:${h.col}">${h.name}</div>
+    <div class="rail"><div class="gr" style="background-image:repeating-linear-gradient(90deg,transparent 0 calc(${cell}% - 1px),#3a3a3a calc(${cell}% - 1px) ${cell}%)"></div><div class="fl" style="width:${w}%;background:${h.col}"></div><svg viewBox="0 0 40 50" style="left:${w}%" aria-hidden="true">${nisseInner(h)}</svg></div>
+    <div class="rt"><b>${steps[i]}</b> step${steps[i]===1?'':'s'}<small>${lead?'▲ leads lap ':'lap '}${fG(lapMove[i])}</small></div></div>`}).join('');
+}
 function checkpoint(n,st){
- const lo=st[st.length-1].g,last=st.filter(x=>x.g===lo),who=riders().filter(p=>last.some(x=>x.i===p.l)).map(p=>p.n);
- const msg=`💩 CHECKPOINT ${n}: ${last.map(x=>N(x.s).name).join(' & ')} LAST (${fG(lo)}). `+(who.length?who.join(', ')+' DRINK 1 SIP':'NO RIDERS, NO SIPS');
+ const lx=st[st.length-1],lo=lx.g,last=st.filter(x=>same(x,lx)),who=riders().filter(p=>last.some(x=>x.i===p.l)).map(p=>p.n);
+ const msg=`💩 CHECKPOINT ${n}: ${last.map(x=>N(x.s).name).join(' & ')} LAST (${isLap()?lx.st+' STEP'+(lx.st===1?'':'S'):fG(lo)}). `+(who.length?who.join(', ')+' DRINK 1 SIP':'NO RIDERS, NO SIPS');
  const f=$('flash');f.textContent=msg;f.classList.remove('hide');setTimeout(()=>f.classList.add('hide'),12000);addLog(msg);
  sfx('checkpoint');
  setTimeout(()=>{if(phase!=='running'&&phase!=='bell')return;sfx('fart');last.forEach(x=>{pop(x.i,'💩',false,true);setTimeout(()=>pop(x.i,'💨',false),400)})},1700);
@@ -533,15 +581,15 @@ function finish(){
 }
 function results(){
  phase='done';$('flash').classList.add('hide');
- const st=standings(),top=st[0].g,win=st.filter(x=>x.g===top),R=riders(),h=N(win[0].s),lo=N(st[st.length-1].s);
- addLog('🏆 FINAL BELL · '+win.map(x=>N(x.s).name).join(' & ')+' WINS '+fG(top));
+ const st=standings(),top=st[0].g,win=st.filter(x=>same(x,st[0])),R=riders(),h=N(win[0].s),lo=N(st[st.length-1].s);
+ addLog('🏆 FINAL BELL · '+win.map(x=>N(x.s).name).join(' & ')+' WINS '+(isLap()?st[0].st+' STEPS · ':'')+fG(top));
  $('winner').innerHTML=`${icon(h)}<div><div class="dim">WINNER · ${S.dur} MIN · ${new Date().toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'})}</div>
-  <h2><span class="emo">🏆</span> ${win.map(x=>N(x.s).name.toUpperCase()).join(' & ')}</h2><p><span class="${cls(top)}">${fG(top)}</span> since the gun. <span class="emo">🚀💰📈</span></p>
+  <h2><span class="emo">🏆</span> ${win.map(x=>N(x.s).name.toUpperCase()).join(' & ')}</h2><p>${isLap()?`<b class="amb">${st[0].st} step${st[0].st===1?'':'s'}</b> · `:''}<span class="${cls(top)}">${fG(top)}</span> since the gun. <span class="emo">🚀💰📈</span></p>
   <q>"${esc(h.win)}"</q></div>`;
- $('loser').innerHTML=`<span class="emo">💩</span> Last place: <b style="color:${lo.col}">${lo.name}</b> (${fG(st[st.length-1].g)}): <i>"${esc(lo.lose)}"</i> <span class="emo">📉💨</span>`;
+ $('loser').innerHTML=`<span class="emo">💩</span> Last place: <b style="color:${lo.col}">${lo.name}</b> (${isLap()?st[st.length-1].st+' steps · ':''}${fG(st[st.length-1].g)}): <i>"${esc(lo.lose)}"</i> <span class="emo">📉💨</span>`;
  $('pay').innerHTML=R.map(p=>{const w=win.some(x=>x.i===p.l);
   return `<tr><td>${esc(p.n)}</td><td>${N(S.lanes[p.l]).name}</td><td class="n">${p.s}${p.x?' + 🥃':''}</td><td class="n ${w?'v-win':'v-lose'}">${w?'🤑 HANDS OUT '+p.s*2+(p.x?' + 1 SNAPS 🥃':''):'🍺 DRINKS '+p.s+(p.x?' + 1 SNAPS 🥃':'')}</td></tr>`}).join('');
- $('stand').innerHTML=st.map((x,r)=>`<tr><td class="amb">${r+1}</td><td><div class="nm">${icon(N(x.s))}${N(x.s).name}</div></td><td class="n">${fP(p0[x.s])} → ${fP(px[x.s])}</td><td class="n ${cls(x.g)}">${fG(x.g)}</td></tr>`).join('');
+ $('stand').innerHTML=st.map((x,r)=>`<tr><td class="amb">${r+1}</td><td><div class="nm">${icon(N(x.s))}${N(x.s).name}${isLap()?` <span class="dim">&nbsp;· ${x.st} step${x.st===1?'':'s'}</span>`:''}</div></td><td class="n">${fP(p0[x.s])} → ${fP(px[x.s])}</td><td class="n ${cls(x.g)}">${fG(x.g)}</td></tr>`).join('');
  show('settle');
 }
 $('again').onclick=toGate;
