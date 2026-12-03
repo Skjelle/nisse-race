@@ -89,7 +89,7 @@ main{padding:10px 12px 24px}
  <div class="grid3">
   <div class="panel"><div class="ph">NISSER <small id="nCount"></small></div><div class="pb" id="lanes"></div></div>
   <div class="panel"><div class="ph">RIDERS / BETS <small>sips</small></div><div class="pb" id="players"></div>
-   <p class="pb dim" style="margin:0;padding-top:0;font-size:13px">Prices are last trades on 24/7 perpetual contracts. Corn and OJ don't trade on weekends. A nisse that shows NO DATA at the gate should be swapped out.</p></div>
+   <p class="pb dim" style="margin:0;padding-top:0;font-size:13px">Prices are last trades on 24/7 perpetual contracts. A nisse that shows NO DATA at the gate should be swapped out.</p></div>
   <div class="panel"><div class="ph">RACE PARAMETERS</div><div class="pb">
    <div class="dim">DURATION</div><div class="seg" id="dur"></div>
    <div class="dim">PRICE SOURCE</div><div class="seg" id="mode"></div>
@@ -350,6 +350,21 @@ function pop(i,e,up,big){const p=endPos[i];if(!p)return;const s=document.createE
  s.className='pop emo '+(up?'rise':'sink')+(big?' big':'');s.textContent=e;s.style.left=p.x+'px';s.style.top=p.y+'px';
  $('fx').appendChild(s);setTimeout(()=>s.remove(),2500)}
 
+/* ---------- sound effects (files in sfx/) ----------
+   Opening bell at the gun, "CHECKPOINT" + fart at each checkpoint, closing bell at the end.
+   The music is turned down while an effect plays. */
+const SFX={};['open-bell','close-bell','checkpoint','fart'].forEach(k=>{const a=new Audio('sfx/'+k+'.mp3');a.preload='auto';SFX[k]=a});
+let ducks=0;
+function duck(on){ducks=Math.max(0,ducks+(on?1:-1));try{if(yt&&ytOk)yt.setVolume(ducks?20:100)}catch(e){}}
+function sfx(k,after){const a=SFX[k];let fin=false;
+ const end=()=>{if(fin)return;fin=true;a.removeEventListener('ended',end);duck(false);if(after)after()};
+ try{a.pause();a.currentTime=0}catch(e){}
+ duck(true);a.addEventListener('ended',end);
+ const p=a.play();if(p&&p.catch)p.catch(()=>setTimeout(end,600));     /* sound blocked or file missing: carry on */
+ setTimeout(end,(isFinite(a.duration)&&a.duration?a.duration*1000:6000)+900); /* safety net */
+ return a}
+function hush(){Object.values(SFX).forEach(a=>{try{a.pause()}catch(e){}})}
+
 /* ---------- race ---------- */
 function toGate(){
  phase='gate';px={};p0={};moved={};cps=[];hist=[];finalG=null;gateAt=Date.now();lastSample=0;endPos=[];lastFx=[];leader=null;cand=null;scaleM=0.01;
@@ -365,13 +380,13 @@ function fire(){
  if(phase!=='gate'||$('start').disabled)return;
  S.lanes.forEach(s=>{if(px[s])p0[s]=px[s]});
  t0=Date.now();phase='running';hist=[{t:0,g:S.lanes.map(()=>0)}];
- $('start').classList.add('hide');$('lineup').classList.add('hide');addLog('🔫 GUN FIRED · '+S.dur+' MIN RACE');
+ $('start').classList.add('hide');$('lineup').classList.add('hide');addLog('🔔 OPENING BELL · '+S.dur+' MIN RACE');sfx('open-bell');
  if(navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{lock=l}).catch(()=>{});
  tick();
 }
 $('start').onclick=fire;
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&phase==='gate'&&!/INPUT|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();fire()}});
-$('back').onclick=()=>{phase='setup';stopFeed();clearInterval(loopT);feed('OFFLINE');drawSetup();show('setup');try{lock&&lock.release()}catch(e){}};
+$('back').onclick=()=>{phase='setup';hush();stopFeed();clearInterval(loopT);feed('OFFLINE');drawSetup();show('setup');try{lock&&lock.release()}catch(e){}};
 
 function tick(){
  const now=Date.now();
@@ -414,7 +429,8 @@ function checkpoint(n,st){
  const lo=st[st.length-1].g,last=st.filter(x=>x.g===lo),who=riders().filter(p=>last.some(x=>x.i===p.l)).map(p=>p.n);
  const msg=`💩 CHECKPOINT ${n}: ${last.map(x=>N(x.s).name).join(' & ')} LAST (${fG(lo)}). `+(who.length?who.join(', ')+' DRINK 1 SIP':'NO RIDERS, NO SIPS');
  const f=$('flash');f.textContent=msg;f.classList.remove('hide');setTimeout(()=>f.classList.add('hide'),12000);addLog(msg);
- last.forEach(x=>{pop(x.i,'💩',false,true);setTimeout(()=>pop(x.i,'💨',false),400)});
+ sfx('checkpoint');
+ setTimeout(()=>{if(phase!=='running'&&phase!=='bell')return;sfx('fart');last.forEach(x=>{pop(x.i,'💩',false,true);setTimeout(()=>pop(x.i,'💨',false),400)})},1700);
 }
 
 /* ---------- chart ---------- */
@@ -450,8 +466,15 @@ function drawChart(){
 const ro=new ResizeObserver(drawChart);ro.observe(chart);
 
 function finish(){
- finalG=S.lanes.map(s=>gain(s));hist.push({t:S.dur*60000,g:finalG.slice()});
- phase='done';stopFeed();clearInterval(loopT);feed('MARKET CLOSED');try{lock&&lock.release()}catch(e){}
+ finalG=S.lanes.map(s=>gain(s));hist.push({t:S.dur*60000,g:finalG.slice()});drawChart();
+ phase='bell';stopFeed();clearInterval(loopT);feed('MARKET CLOSED');try{lock&&lock.release()}catch(e){}
+ $('timer').textContent='0:00';$('progFill').style.width='100%';$('status').textContent='FINAL BELL';
+ const f=$('flash');f.textContent='🔔 FINAL BELL · MARKET CLOSED · results after the bell';f.classList.remove('hide');
+ addLog('🔔 CLOSING BELL');
+ sfx('close-bell',()=>{if(phase==='bell')results()});   /* results wait until the bell has rung out */
+}
+function results(){
+ phase='done';$('flash').classList.add('hide');
  const st=standings(),top=st[0].g,win=st.filter(x=>x.g===top),R=riders(),h=N(win[0].s),lo=N(st[st.length-1].s);
  addLog('🏆 FINAL BELL · '+win.map(x=>N(x.s).name).join(' & ')+' WINS '+fG(top));
  $('winner').innerHTML=`${icon(h)}<div><div class="dim">WINNER · ${S.dur} MIN · ${new Date().toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'})}</div>

@@ -10,6 +10,8 @@ A julefrokost drinking game. Up to 10 nisser race on live 24/7 commodity prices 
 4. **Checkpoints at ⅓ and ⅔:** backers of the nisse in last place drink 1 sip.
 5. **Final bell:** backers of the biggest gain hand out 2× their bet. Everyone else drinks their bet.
 
+Sounds (in `sfx/`): an opening bell at the gun, a "CHECKPOINT" voice and a fart at each checkpoint, and a closing bell at the end. The results appear once the closing bell has rung out.
+
 Emojis: 🚀 mooning · 📈💰 stonks · 😴 no trades · 📉💨 leaking · 💩 crashing
 
 ## Prices
