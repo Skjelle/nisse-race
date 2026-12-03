@@ -13,7 +13,7 @@ A julefrokost drinking game. Up to 11 nisser race on live 24/7 commodity prices 
 ## Race types
 
 - **Classic:** every nisse is indexed to 0% at the gun; the biggest % gain at the bell wins.
-- **Lap race:** the race is split into laps (15 s for races up to 5 min, 30 s up to 15 min, 60 s for 30 min). Every lap starts from zero, and the nisse that rises most in that lap takes one step; a lap where nobody rises gives no step. Lap moves are divided by each nisse's normal 10-minute move from the risk desk, so calm nisser can win laps too (demo prices skip this). Most steps at the bell wins, ties settled by % gain since the gun. Checkpoints punish the fewest steps.
+- **Lap race:** the race is split into laps (15 s for races up to 5 min, 30 s up to 15 min, 60 s for 30 min). Every lap starts from zero, and the nisse that does best in that lap takes one step, even if every nisse fell; a tie means both step, and only a lap where no nisse moved at all gives no step. Lap moves are divided by each nisse's normal 10-minute move from the risk desk, so calm nisser can win laps too (demo prices skip this). On the chart the nisser regroup at 0% at the start of every lap, earlier laps are dimmed, and each finished lap shows its winner on top. Most steps at the bell wins, ties settled by % gain since the gun. Checkpoints punish the fewest steps.
 
 Sounds (in `sfx/`): an opening bell at the gun, a "CHECKPOINT" voice and a fart at each checkpoint, and a closing bell at the end. The results appear once the closing bell has rung out.
 
