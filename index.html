@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nisse Race · Bigmantingsberg Terminal</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE dense, deadpan market terminal treating a drinking game like a trading desk
+   IDEA a dark financial terminal screen: panels, tickers, an indexed performance chart, a settlement blotter
+   PICTURE the big relative-performance chart, one line per nisse, each line carried by its own nisse, emojis popping off the moves
+   COLOUR pure black, amber chrome, white figures, green up / red down, one colour per nisse
+   TYPE IBM Plex Mono throughout · LAYOUT top bar, ticker tape, chart left + board/clock right */
+:root{color-scheme:dark;--bg:#000;--panel:#0a0a0a;--bar:#1c1c1c;--line:#2e2e2e;--amb:#ffa52a;--ink:#f2f2f2;--dim:#8a8a8a;--up:#36d67e;--down:#ff4b4b;--red:#e3262f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:14px/1.45 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;min-height:100vh;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:40px;padding:6px 14px;border:1px solid var(--line);background:var(--bar);border-radius:2px}
+button:hover{border-color:var(--amb)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amb);outline-offset:1px}
+input,select{font-size:16px;min-height:40px;background:#000;border:1px solid var(--line);border-radius:2px;padding:4px 8px;width:100%}
+.hide{display:none!important}.up{color:var(--up)}.down{color:var(--down)}.amb{color:var(--amb)}.dim{color:var(--dim)}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.emo{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:6px 12px;background:var(--bar);border-bottom:1px solid var(--amb)}
+.brand{color:var(--amb);font-weight:700;letter-spacing:.02em;font-size:16px}
+.brand b{background:var(--amb);color:#000;padding:0 6px;margin-right:8px}
+.tabs{display:flex;gap:2px}
+.tabs span{padding:2px 10px;background:#000;color:var(--dim);border:1px solid var(--line)}
+.tabs span.on{background:var(--amb);color:#000;font-weight:700;border-color:var(--amb)}
+.stat{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}
+.dot::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;background:var(--dim);vertical-align:0}
+.dot.live::before{background:var(--up);animation:blink 1.2s steps(2) infinite}.dot.bad::before{background:var(--down)}.dot.demo::before{background:var(--amb)}
+@keyframes blink{50%{opacity:.2}}
+.tape{overflow:hidden;white-space:nowrap;border-bottom:1px solid var(--line);background:#050505;padding:4px 0}
+.tape div{display:inline-block;padding-left:100%;animation:tape 40s linear infinite}
+.tape span{margin-right:42px}
+@keyframes tape{to{transform:translateX(-100%)}}
+</style>
+<div class="top"><div class="brand"><b>BMB</b>BIGMANTINGSBERG TERMINAL</div>
+ <div class="tabs"><span id="tSetup" class="on">1 SETUP</span><span id="tRace">2 NISSE RACE</span><span id="tSettle">3 SETTLE</span></div>
+ <div class="stat"><span id="feed" class="dot">OFFLINE</span><span id="clock" class="amb"></span></div></div>
+<div class="tape" aria-hidden="true"><div id="tape"><span class="dim">NISSE RACE · RELATIVE PERFORMANCE · LIVE 24/7 PERPETUALS · SKÅL</span></div></div>
+
+<style>
+main{padding:10px 12px 24px}
+.panel{background:var(--panel);border:1px solid var(--line)}
+.ph{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--bar);color:var(--amb);padding:4px 10px;font-weight:700;border-bottom:1px solid var(--line)}
+.ph small{color:var(--dim);font-weight:400}
+.pb{padding:12px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:10px}
+.pick{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 10px;align-items:center;margin-bottom:12px}
+.pick svg{width:44px;height:55px;grid-row:span 2}
+.pick p{margin:0;color:var(--dim);font-size:12px;line-height:1.4}
+.rider{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px;align-items:center;margin-bottom:8px}
+.step{display:flex;align-items:center;gap:2px}.step button{width:36px;padding:0}.step output{width:28px;text-align:center;color:var(--amb);font-weight:700}
+.seg{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}
+.seg button[aria-pressed=true]{background:var(--amb);color:#000;border-color:var(--amb);font-weight:700}
+.rules{margin:0;padding-left:18px;color:var(--dim)}.rules li{margin-bottom:6px}.rules b{color:var(--ink)}
+.legend{margin-top:12px;color:var(--dim);font-size:13px}
+.cmd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:1px solid var(--amb);background:#0d0800}
+.cmd .go{background:var(--amb);color:#000;font-weight:700;border-color:var(--amb);padding:8px 22px}
+.cmd .go:disabled{opacity:.45;cursor:not-allowed}
+.warn{color:var(--down)}
+@media(max-width:560px){.rider{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rider .step{grid-column:1/-1;justify-content:flex-end}}
+</style>
+<main>
+<section id="setup">
+ <div class="grid3">
+  <div class="panel"><div class="ph">NISSER <small>pick 4</small></div><div class="pb" id="lanes"></div></div>
+  <div class="panel"><div class="ph">RIDERS / BETS <small>sips</small></div><div class="pb" id="players"></div>
+   <p class="pb dim" style="margin:0;padding-top:0;font-size:13px">Prices are last trades on 24/7 perpetual contracts. Corn and OJ don't trade on weekends. A nisse that shows NO DATA at the gate should be swapped out.</p></div>
+  <div class="panel"><div class="ph">RACE PARAMETERS</div><div class="pb">
+   <div class="dim">DURATION</div><div class="seg" id="dur"></div>
+   <div class="dim">PRICE SOURCE</div><div class="seg" id="mode"></div>
+   <ol class="rules">
+    <li>Every nisse is indexed to <b>0.000%</b> at the gun and races on <b>relative gain</b>.</li>
+    <li>At <b>⅓</b> and <b>⅔</b> of the race, backers of the nisse in last place drink <b>1 sip</b>.</li>
+    <li>At the bell, backers of the biggest gain hand out <b>2× their bet</b>. Everyone else drinks their bet.</li>
+   </ol>
+   <div class="legend"><span class="emo">🚀</span> mooning · <span class="emo">📈💰</span> stonks · <span class="emo">😴</span> no trades · <span class="emo">📉💨</span> leaking · <span class="emo">💩</span> crashing</div></div></div>
+ </div>
+ <div class="cmd"><button class="go" id="toGate">LOAD GATE ▸</button><span class="dim">Connects to live prices and lines up the nisser</span><span class="warn" id="setupWarn"></span></div>
+</section>
+
+<style>
+.race{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:10px}
+.fig{position:relative;height:clamp(360px,60vh,660px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pop{position:absolute;font-size:24px;line-height:1;transform:translate(-50%,-50%);animation:rise 2.4s ease-out forwards}
+.pop.big{font-size:34px}
+.pop.sink{animation-name:sink}
+@keyframes rise{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}15%{opacity:1;transform:translate(-50%,-90%) scale(1.2)}100%{opacity:0;transform:translate(-20%,-320%) scale(1)}}
+@keyframes sink{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}15%{opacity:1;transform:translate(-50%,-10%) scale(1.2)}100%{opacity:0;transform:translate(-80%,220%) scale(1) rotate(-20deg)}}
+.lineup{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:14px;padding:16px;background:rgba(0,0,0,.88)}
+.lineup h3{margin:0;color:var(--amb);letter-spacing:.06em}
+.lu{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;width:100%;max-width:900px}
+.lu div{border:1px solid var(--line);background:#0d0d0d;padding:10px;text-align:center}
+.lu svg{width:70px;height:88px;display:block;margin:0 auto 4px}
+.lu b{display:block}.lu small{display:block;color:var(--dim);font-size:12px;line-height:1.35;margin-top:4px}
+.side{display:grid;gap:10px;align-content:start}
+.clockbox{display:flex;justify-content:space-between;align-items:end;gap:10px}
+.timer{font-size:clamp(44px,5vw,64px);font-weight:700;color:var(--amb);line-height:1;font-variant-numeric:tabular-nums}
+.prog{height:6px;background:#1a1a1a;margin-top:10px;position:relative}.prog i{position:absolute;inset:0 auto 0 0;background:var(--amb);width:0}
+.prog b{position:absolute;top:-3px;width:2px;height:12px;background:var(--red)}
+table{width:100%;border-collapse:collapse}
+th{color:var(--dim);font-weight:400;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+td{padding:6px;border-bottom:1px solid #161616;vertical-align:middle}
+tr.lead td{background:#1a1204}
+td svg{width:24px;height:30px;vertical-align:middle;margin-right:6px}
+.nm{display:flex;align-items:center}
+.bk{color:var(--dim);font-size:12px}
+.mood{font-size:20px;text-align:center;width:34px}
+.flash{background:var(--red);color:#fff;padding:10px 12px;font-weight:700}
+.log{max-height:200px;overflow:auto;font-size:13px}.log div{padding:3px 0;border-bottom:1px solid #161616}
+@media(max-width:980px){.race{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="race" class="hide">
+ <div class="race">
+  <div class="panel"><div class="ph">NRCE · RELATIVE PERFORMANCE <small id="sub">indexed to 0% at the gun</small></div>
+   <div class="fig"><svg id="chart" role="img" aria-label="Relative performance chart"></svg><div class="fx" id="fx"></div>
+    <div class="lineup" id="lineup"><h3>TODAY'S FIELD · AWAITING THE GUN</h3><div class="lu" id="lu"></div></div></div></div>
+  <div class="side">
+   <div class="panel"><div class="ph">RACE CLOCK <small id="status">GATE</small></div><div class="pb">
+    <div class="clockbox"><div class="timer" id="timer">5:00</div><button class="go" id="start" style="background:var(--amb);color:#000;font-weight:700;border-color:var(--amb)">FIRE THE GUN ▸</button></div>
+    <div class="prog" id="prog"><i id="progFill"></i></div></div></div>
+   <div class="panel"><div class="ph">LEADERBOARD <small>chg since gun</small></div>
+    <table><thead><tr><th>#</th><th>NISSE</th><th></th><th class="n">LAST</th><th class="n">CHG</th></tr></thead><tbody id="board"></tbody></table></div>
+   <div class="flash hide" id="flash"></div>
+   <div class="panel"><div class="ph">EVENTS</div><div class="pb log" id="log"><div class="dim">No events yet</div></div></div>
+   <div class="cmd" style="margin:0"><button id="back">◂ SETUP</button><span class="dim">Space fires the gun</span></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.win{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;padding:18px}
+.win svg{width:120px;height:150px}
+.win h2{margin:0;font-size:clamp(28px,4vw,48px);line-height:1.05;color:var(--amb)}
+.win p{margin:6px 0 0;font-size:18px}
+.win q{display:block;margin-top:10px;color:var(--ink);font-style:italic}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:10px;margin-top:10px}
+.v-win{color:var(--up);font-weight:700}.v-lose{color:var(--down);font-weight:700}
+.loser{padding:10px 18px 16px;color:var(--dim);border-top:1px solid var(--line)}
+</style>
+<section id="settle" class="hide">
+ <div class="panel"><div class="ph">FINAL BELL</div><div class="win" id="winner"></div><div class="loser" id="loser"></div></div>
+ <div class="res">
+  <div class="panel"><div class="ph">SIP SETTLEMENT</div><table><thead><tr><th>RIDER</th><th>NISSE</th><th class="n">BET</th><th class="n">ACTION</th></tr></thead><tbody id="pay"></tbody></table></div>
+  <div class="panel"><div class="ph">FINAL STANDINGS</div><table><thead><tr><th>#</th><th>NISSE</th><th class="n">GUN → BELL</th><th class="n">CHG</th></tr></thead><tbody id="stand"></tbody></table></div>
+ </div>
+ <div class="cmd"><button class="go" id="again">RUN IT BACK ▸</button><button id="edit">CHANGE BETS</button></div>
+</section>
+</main>
+
+<script>
+{
+const NISSER=[
+ {sym:'XAUUSDT',name:'Guldnissen',tk:'GOLD',col:'#f5c542',acc:'bling',bio:'Hides his gold bars behind the snaps bottles. Every fart is 24 karat.',win:'Told you. Never sell. Pour the gold snaps.',lose:'Temporary dip. Gold is forever, farts are not.'},
+ {sym:'XAGUSDT',name:'Sølvnissen',tk:'SILVER',col:'#d6dde6',acc:'glasses',bio:'Drinks snaps from a silver thimble. Always second, even in the farting contest.',win:'FINALLY first. Put it in the spreadsheet.',lose:'Second-to-last is just second from the other side.'},
+ {sym:'CLUSDT',name:'Olienissen',tk:'WTI',col:'#ff6a3d',acc:'oil',bio:'Runs on crude and kommensnaps. Every fart is a small oil spill.',win:'Drill, baby, drill. Skål!',lose:'Someone spilled me. Again.'},
+ {sym:'BZUSDT',name:'Brentnissen',tk:'BRENT',col:'#c084fc',acc:'monocle',bio:'Sips North Sea snaps through a monocle. Farts in perfect British silence.',win:'Jolly good. Another snaps, chaps.',lose:'Most unbecoming. I blame the herring.'},
+ {sym:'NATGASUSDT',name:'Gasnissen',tk:'NATGAS',col:'#38bdf8',acc:'flame',bio:'Pure natural gas. Two snaps and a plate of rødkål and he\u2019s a pipeline.',win:'Pure gas. No brakes.',lose:'That one\u2019s on the rødkål.'},
+ {sym:'XPTUSDT',name:'Platinnissen',tk:'PLAT',col:'#a3e635',acc:'bowtie',bio:'Only drinks snaps that cost more than your car. Claims his farts smell like champagne.',win:'Class is permanent.',lose:'I was simply too elegant to rush.'},
+ {sym:'XPDUSDT',name:'Palladiumnissen',tk:'PALL',col:'#f472b6',acc:'goggles',bio:'Lives in a car exhaust and filters everyone\u2019s farts. Needs a snaps after every shift.',win:'Vroom. No idea how, but vroom.',lose:'Stalled at the lights. Smells like it too.'},
+ {sym:'BTCUSDT',name:'Bitcoinnissen',tk:'BTC',col:'#fb923c',acc:'laser',bio:'Mines snaps on a gaming laptop. Fart volatility: extreme.',win:'Have fun staying poor.',lose:'Zoom out. ZOOM OUT.'},
+ {sym:'ETHUSDT',name:'Ethernissen',tk:'ETH',col:'#818cf8',acc:'diamond',bio:'Pays gas fees on every single fart. Two snaps and he becomes a smart contract.',win:'Smart contract executed.',lose:'Transaction failed. Gas fees too high.'},
+ {sym:'DOGEUSDT',name:'Dogenissen',tk:'DOGE',col:'#2dd4bf',acc:'ears',bio:'Much snaps. Very fart. Goes to the moon after one shot. Wow.',win:'Such win. Very sips. Wow.',lose:'Sad bark. Smelly bark.'}];
+const N=s=>NISSER.find(h=>h.sym===s)||{sym:s,name:s,tk:s,col:'#fff',bio:'',win:'',lose:''};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+/* ---------- the nisser, drawn ---------- */
+const SKIN='#f6cfb0',FUR='#fbf8f0';
+const ACC={
+ bling:`<path d="M13 35 Q20 41 27 35" fill="none" stroke="#f5c542" stroke-width="1.2"/><circle cx="20" cy="40" r="3.6" fill="#f5c542" stroke="#9a6b00" stroke-width=".6"/><text x="20" y="41.9" font-size="5.2" text-anchor="middle" font-weight="700" fill="#7a5500" font-family="monospace">$</text>`,
+ glasses:`<g fill="none" stroke="#e6ebf0" stroke-width="1.1"><circle cx="16.6" cy="26.5" r="3.1"/><circle cx="23.4" cy="26.5" r="3.1"/><path d="M19.7 26.3h.6"/></g>`,
+ oil:`<ellipse cx="25.6" cy="31.6" rx="1.7" ry=".9" fill="#2a2a2a" opacity=".7"/><path d="M32 33 Q35.4 37.8 35.4 40 A3.4 3.4 0 0 1 28.6 40 Q28.6 37.8 32 33Z" fill="#141414" stroke="#666" stroke-width=".5"/><circle cx="30.9" cy="39.4" r=".8" fill="#9a9a9a"/>`,
+ monocle:`<path d="M14 31.6 Q17 29.4 20 31.2 Q23 29.4 26 31.6 Q23 33.2 20 32.2 Q17 33.2 14 31.6Z" fill="#b98c5f"/><circle cx="23.4" cy="26.5" r="3.1" fill="#ffffff22" stroke="#e5c07b" stroke-width="1"/><path d="M26.4 27.5 Q28 33 26.6 38" fill="none" stroke="#e5c07b" stroke-width=".5"/>`,
+ flame:`<path d="M33 42 C28.8 38 31.6 33.6 33 30.4 C34.2 33.6 37.4 35.6 35.4 39.6 C35.2 37.8 34.4 36.8 34.4 36.8 C34.4 39 34.2 41 33 42Z" fill="#ff8a1f"/><path d="M33.2 41 C31.8 39.4 32.8 37.2 33.3 35.8 C34 37.2 34.8 38.6 33.2 41Z" fill="#ffd23f"/>`,
+ bowtie:`<path d="M15.6 37.6 L20 39.6 L15.6 41.8Z M24.4 37.6 L20 39.6 L24.4 41.8Z" fill="#a3e635"/><circle cx="20" cy="39.6" r="1.1" fill="#5f8a16"/>`,
+ goggles:`<rect x="10" y="14.6" width="20" height="2" fill="#3a3a3a"/><circle cx="15.8" cy="15.6" r="3" fill="#9be7ff" stroke="#3a3a3a" stroke-width="1.1"/><circle cx="24.2" cy="15.6" r="3" fill="#9be7ff" stroke="#3a3a3a" stroke-width="1.1"/><circle cx="14.9" cy="14.7" r=".8" fill="#fff"/>`,
+ laser:`<path d="M16.6 26.5 L1 22.5 M23.4 26.5 L39 22.5" stroke="#ff2d2d" stroke-width="1.5" stroke-linecap="round" opacity=".9"/><circle cx="16.6" cy="26.5" r="1.8" fill="#ff2d2d"/><circle cx="23.4" cy="26.5" r="1.8" fill="#ff2d2d"/>`,
+ diamond:`<path d="M32 32.6 L35.6 36.8 L32 42 L28.4 36.8Z" fill="#818cf8" stroke="#dfe3ff" stroke-width=".6"/><path d="M28.4 36.8h7.2 M30.2 36.8 L32 42 L33.8 36.8" fill="none" stroke="#dfe3ff" stroke-width=".4"/>`,
+ ears:`<path d="M10.6 22.5 Q4.6 25 6.6 34 Q10.8 31.4 12.2 25.6Z" fill="#d9a35b"/><path d="M29.4 22.5 Q35.4 25 33.4 34 Q29.2 31.4 27.8 25.6Z" fill="#d9a35b"/><path d="M19 33.6 Q20 37.4 21 33.6Z" fill="#ff7a9a"/>`};
+function nisseInner(h){
+ const c=h.col;
+ return `<ellipse cx="20" cy="44.5" rx="11" ry="5.5" fill="${c}"/><ellipse cx="20" cy="44.5" rx="11" ry="5.5" fill="#000" opacity=".3"/>`+
+ `<circle cx="10.4" cy="42" r="2.7" fill="${c}"/><circle cx="29.6" cy="42" r="2.7" fill="${c}"/>`+
+ `<circle cx="20" cy="28" r="9" fill="${SKIN}"/>`+
+ `<path d="M11 30.4 Q20 47 29 30.4 Q20 35.2 11 30.4Z" fill="${FUR}"/>`+
+ `<circle cx="14.4" cy="29.6" r="2" fill="#f19a9a" opacity=".75"/><circle cx="25.6" cy="29.6" r="2" fill="#f19a9a" opacity=".75"/>`+
+ `<circle cx="16.6" cy="26.5" r="1.7" fill="#1b1b1b"/><circle cx="23.4" cy="26.5" r="1.7" fill="#1b1b1b"/><circle cx="17.1" cy="26" r=".55" fill="#fff"/><circle cx="23.9" cy="26" r=".55" fill="#fff"/>`+
+ `<circle cx="20" cy="29.6" r="1.9" fill="#e7837a"/>`+
+ `<path d="M8 21 C10 10 16 3 26 3 C31 3 33.5 6 32.5 9.5 C29.5 7.5 26.5 8.5 25.5 11.5 L32 21Z" fill="${c}"/>`+
+ `<path d="M8 21 C10 10 16 3 26 3 C21 6 15 12 13 21Z" fill="#fff" opacity=".18"/>`+
+ `<circle cx="32.5" cy="9.5" r="3" fill="${FUR}"/><rect x="7" y="19" width="26" height="5" rx="2.5" fill="${FUR}"/>`+(ACC[h.acc]||'');
+}
+const icon=h=>`<svg viewBox="0 0 40 50" aria-hidden="true">${nisseInner(h)}</svg>`;
+
+/* ---------- state ---------- */
+let S={dur:10,mode:'live',lanes:['XAUUSDT','XAGUSDT','CLUSDT','NATGASUSDT'],
+ players:[{n:'',l:0,s:3},{n:'',l:1,s:3},{n:'',l:2,s:3},{n:'',l:3,s:3}]};
+try{const v=JSON.parse(localStorage.getItem('nisserace')||'null');if(v&&Array.isArray(v.lanes)&&Array.isArray(v.players))S=Object.assign(S,v)}catch(e){}
+const save=()=>{try{localStorage.setItem('nisserace',JSON.stringify(S))}catch(e){}};
+
+let phase='setup',px={},p0={},moved={},t0=0,ws=null,demoT=null,loopT=null,cps=[],gateAt=0,hist=[],finalG=null,lock=null,lastSample=0;
+let endPos=[],lastFx=[],leader=null,cand=null,candAt=0,scaleM=0.01;
+
+/* ---------- setup ---------- */
+function drawSetup(){
+ $('lanes').innerHTML=S.lanes.map((s,i)=>{const h=N(s);return `<div class="pick">${icon(h)}
+  <select data-lane="${i}" aria-label="Nisse ${i+1}">${NISSER.map(o=>`<option value="${o.sym}"${o.sym===s?' selected':''}>${o.name} · ${o.tk}</option>`).join('')}</select>
+  <p>${esc(h.bio)}</p></div>`}).join('');
+ $('players').innerHTML=S.players.map((p,i)=>`<div class="rider">
+  <input data-pn="${i}" placeholder="RIDER ${i+1}" value="${esc(p.n)}" aria-label="Rider ${i+1} name">
+  <select data-pl="${i}" aria-label="Rider ${i+1} nisse">${S.lanes.map((s,j)=>`<option value="${j}"${j===p.l?' selected':''}>${N(s).name}</option>`).join('')}</select>
+  <div class="step"><button data-ps="${i}" data-d="-1" aria-label="Fewer sips">−</button><output>${p.s}</output><button data-ps="${i}" data-d="1" aria-label="More sips">+</button></div></div>`).join('');
+ $('dur').innerHTML=[3,5,10,15,30].map(m=>`<button data-dur="${m}" aria-pressed="${m===S.dur}">${m} MIN</button>`).join('');
+ $('mode').innerHTML=[['live','LIVE · BINANCE'],['demo','DEMO · FAKE']].map(([k,t])=>`<button data-mode="${k}" aria-pressed="${k===S.mode}">${t}</button>`).join('');
+}
+$('setup').addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.lane!=null){S.lanes[+t.dataset.lane]=t.value;save();drawSetup()}
+ if(t.dataset.pl!=null){S.players[+t.dataset.pl].l=+t.value;save()}});
+$('setup').addEventListener('input',e=>{const t=e.target;if(t.dataset.pn!=null){S.players[+t.dataset.pn].n=t.value;save()}});
+$('setup').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.ps!=null){const p=S.players[+b.dataset.ps];p.s=Math.max(1,Math.min(20,p.s+(+b.dataset.d)));save();drawSetup()}
+ if(b.dataset.dur){S.dur=+b.dataset.dur;save();drawSetup()}
+ if(b.dataset.mode){S.mode=b.dataset.mode;save();drawSetup()}});
+const riders=()=>S.players.map((p,i)=>({...p,n:p.n.trim()||('RIDER '+(i+1))}));
+$('toGate').onclick=()=>{
+ if(new Set(S.lanes).size<S.lanes.length){$('setupWarn').textContent='Two lanes have the same nisse. Pick 4 different ones.';return}
+ $('setupWarn').textContent='';toGate()};
+
+/* ---------- feed ---------- */
+function feed(t,c){const f=$('feed');f.textContent=t;f.className='dot '+(c||'')}
+function stopFeed(){if(ws){ws.onclose=null;try{ws.close()}catch(e){}ws=null}clearInterval(demoT);demoT=null}
+function setPx(s,p){if(px[s]!==p)moved[s]=Date.now();px[s]=p}
+function connect(){
+ stopFeed();
+ if(S.mode==='demo'){S.lanes.forEach(s=>{if(!px[s])setPx(s,40+Math.random()*120)});feed('DEMO · FAKE PRICES','demo');
+  demoT=setInterval(()=>S.lanes.forEach(s=>{if(Math.random()<.85)setPx(s,px[s]*Math.exp((Math.random()-.5)*0.0022))}),700);return}
+ feed('CONNECTING…');
+ try{ws=new WebSocket('wss://fstream.binance.com/stream?streams='+S.lanes.map(s=>s.toLowerCase()+'@aggTrade').join('/'))}
+ catch(e){feed('FEED ERROR','bad');return}
+ ws.onopen=()=>feed('LIVE · BINANCE PERPS','live');
+ ws.onmessage=e=>{try{const d=JSON.parse(e.data).data,p=parseFloat(d&&d.p);if(d&&d.s&&p>0)setPx(d.s,p)}catch(err){}};
+ ws.onerror=()=>feed('FEED PROBLEM','bad');
+ ws.onclose=()=>{ws=null;feed('RECONNECTING…','bad');setTimeout(()=>{if(!ws&&(phase==='gate'||phase==='running'))connect()},2000)};
+}
+
+/* ---------- helpers ---------- */
+const gain=s=>(p0[s]&&px[s])?(px[s]/p0[s]-1)*100:0;
+const fG=g=>(g>0?'+':g<0?'−':'±')+Math.abs(g).toFixed(3)+'%';
+const fP=p=>p==null?'—':p.toLocaleString('en-US',{minimumFractionDigits:p<1?5:2,maximumFractionDigits:p<1?5:p<100?3:2});
+const fT=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const cls=g=>g>0?'up':g<0?'down':'dim';
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function show(id){['setup','race','settle'].forEach(x=>$(x).classList.toggle('hide',x!==id));
+ $('tSetup').className=id==='setup'?'on':'';$('tRace').className=id==='race'?'on':'';$('tSettle').className=id==='settle'?'on':'';window.scrollTo(0,0)}
+function standings(){return S.lanes.map((s,i)=>({i,s,g:finalG?finalG[i]:gain(s)})).sort((a,b)=>b.g-a.g)}
+function backers(i){return riders().filter(p=>p.l===i)}
+function addLog(t){const l=$('log');if(l.firstChild&&l.firstChild.classList&&l.firstChild.classList.contains('dim'))l.innerHTML='';
+ const d=document.createElement('div');d.textContent=new Date().toLocaleTimeString('da-DK')+'  '+t;l.prepend(d)}
+
+/* momentum over the last ~5 s, relative to the chart's scale */
+function momentum(i){const n=hist.length;if(n<3)return 0;const k=Math.max(0,n-11);return (hist[n-1].g[i]-hist[k].g[i])/scaleM}
+function mood(i){
+ if(phase!=='running')return '';
+ const s=S.lanes[i];if(Date.now()-(moved[s]||0)>30000)return '😴';
+ const r=momentum(i);return r>.15?'🚀':r>.04?'📈':r<-.15?'💩':r<-.04?'📉':'😐';
+}
+function pop(i,e,up,big){const p=endPos[i];if(!p)return;const s=document.createElement('span');
+ s.className='pop emo '+(up?'rise':'sink')+(big?' big':'');s.textContent=e;s.style.left=p.x+'px';s.style.top=p.y+'px';
+ $('fx').appendChild(s);setTimeout(()=>s.remove(),2500)}
+
+/* ---------- race ---------- */
+function toGate(){
+ phase='gate';px={};p0={};moved={};cps=[];hist=[];finalG=null;gateAt=Date.now();lastSample=0;endPos=[];lastFx=[];leader=null;cand=null;scaleM=0.01;
+ $('log').innerHTML='<div class="dim">No events yet</div>';$('flash').classList.add('hide');$('fx').innerHTML='';
+ $('timer').textContent=fT(S.dur*60000);$('progFill').style.width='0';
+ $('lu').innerHTML=S.lanes.map(s=>{const h=N(s);return `<div>${icon(h)}<b style="color:${h.col}">${h.name}</b><span class="dim">${h.tk}</span><small>${esc(h.bio)}</small></div>`}).join('');
+ $('lineup').classList.remove('hide');
+ const pr=$('prog');pr.querySelectorAll('b').forEach(x=>x.remove());
+ [1/3,2/3].forEach(f=>{const m=document.createElement('b');m.style.left=(f*100)+'%';pr.appendChild(m)});
+ $('start').classList.remove('hide');show('race');connect();clearInterval(loopT);loopT=setInterval(tick,500);tick();drawChart();
+}
+function fire(){
+ if(phase!=='gate'||$('start').disabled)return;
+ S.lanes.forEach(s=>{if(px[s])p0[s]=px[s]});
+ t0=Date.now();phase='running';hist=[{t:0,g:S.lanes.map(()=>0)}];
+ $('start').classList.add('hide');$('lineup').classList.add('hide');addLog('🔫 GUN FIRED · '+S.dur+' MIN RACE');
+ if(navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{lock=l}).catch(()=>{});
+ tick();
+}
+$('start').onclick=fire;
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&phase==='gate'&&!/INPUT|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();fire()}});
+$('back').onclick=()=>{phase='setup';stopFeed();clearInterval(loopT);feed('OFFLINE');drawSetup();show('setup');try{lock&&lock.release()}catch(e){}};
+
+function tick(){
+ const now=Date.now();
+ $('clock').textContent='CPH '+new Date().toLocaleTimeString('da-DK');
+ if(phase!=='gate'&&phase!=='running')return;
+ const st=standings(),missing=S.lanes.filter(s=>!px[s]);
+ if(phase==='running'){
+  const el=now-t0,D=S.dur*60000;
+  if(now-lastSample>=500){lastSample=now;hist.push({t:Math.min(el,D),g:S.lanes.map(s=>gain(s))})}
+  scaleM=Math.max(0.01,...hist.flatMap(p=>p.g).map(Math.abs))*1.2;
+  drawChart();
+  S.lanes.forEach((s,i)=>{const r=momentum(i);
+   if(Math.abs(r)>.04&&now-(lastFx[i]||0)>1600){lastFx[i]=now;
+    if(r>.15)pop(i,pick(['🚀','🚀','💰','🤑']),true,true);else if(r>0)pop(i,pick(['📈','💰','💸']),true);
+    else if(r<-.15)pop(i,pick(['💩','💩','📉']),false,true);else pop(i,pick(['📉','💨','💨']),false)}});
+  /* a lead change only counts once the new leader has held it for 5 s, so near-ties don't spam the log */
+  if(st[0].g!==0&&st[0].i!==leader){
+   if(cand!==st[0].i){cand=st[0].i;candAt=now}
+   else if(now-candAt>=5000){if(leader!=null){addLog('🚀 '+N(st[0].s).name.toUpperCase()+' TAKES THE LEAD');pop(st[0].i,'🚀',true,true)}leader=st[0].i}
+  }else cand=null;
+  $('timer').textContent=fT(D-el);$('progFill').style.width=Math.min(100,el/D*100)+'%';
+  $('status').textContent=st[0].g===0?'RUNNING':'RUNNING · '+N(st[0].s).tk+' LEADS';
+  [1,2].forEach(n=>{if(!cps.includes(n)&&el>=D*n/3){cps.push(n);checkpoint(n,st)}});
+  if(el>=D){finish();return}
+ }
+ $('board').innerHTML=st.map((x,r)=>{const h=N(x.s),b=backers(x.i).map(p=>esc(p.n)).join(', ')||'no riders';
+  const last=px[x.s]?fP(px[x.s]):(now-gateAt>15000?'<span class="down">NO DATA</span>':'<span class="dim">…</span>');
+  return `<tr class="${phase==='running'&&r===0&&x.g!==0?'lead':''}"><td class="amb">${phase==='running'?r+1:'–'}</td>
+   <td><div class="nm">${icon(h)}<div>${h.name}<div class="bk">${h.tk} · ${b}</div></div></div></td><td class="mood emo">${mood(x.i)}</td>
+   <td class="n">${last}</td><td class="n ${cls(x.g)}">${fG(x.g)}</td></tr>`}).join('');
+ $('tape').innerHTML=S.lanes.map((s,i)=>{const g=gain(s);return `<span><span class="emo">${mood(i)}</span> <span class="amb">${N(s).tk}</span> ${px[s]?fP(px[s]):'—'} <span class="${cls(g)}">${fG(g)}</span></span>`}).join('')+'<span class="dim">NISSE RACE · BIGMANTINGSBERG TERMINAL · SKÅL</span>';
+ if(phase==='gate'){
+  const ok=!missing.length,late=now-gateAt>15000;
+  $('status').textContent=ok?'GATE · ALL NISSER READY':'GATE · WAITING FOR '+missing.map(s=>N(s).tk).join(', ');
+  $('start').disabled=!ok&&!late;$('start').textContent=ok?'FIRE THE GUN ▸':late?'FIRE ANYWAY ▸':'WAITING…';
+ }
+}
+function checkpoint(n,st){
+ const lo=st[st.length-1].g,last=st.filter(x=>x.g===lo),who=riders().filter(p=>last.some(x=>x.i===p.l)).map(p=>p.n);
+ const msg=`💩 CHECKPOINT ${n}: ${last.map(x=>N(x.s).name).join(' & ')} LAST (${fG(lo)}). `+(who.length?who.join(', ')+' DRINK 1 SIP':'NO RIDERS, NO SIPS');
+ const f=$('flash');f.textContent=msg;f.classList.remove('hide');setTimeout(()=>f.classList.add('hide'),12000);addLog(msg);
+ last.forEach(x=>{pop(x.i,'💩',false,true);setTimeout(()=>pop(x.i,'💨',false),400)});
+}
+
+/* ---------- chart ---------- */
+const chart=$('chart');
+function drawChart(){
+ const W=chart.clientWidth,H=chart.clientHeight;if(!W||!H)return;
+ const narrow=W<520,pl=narrow?52:66,pr=narrow?96:180,pt=40,pb=28,D=S.dur*60000,m=scaleM;
+ const x=t=>pl+(W-pl-pr)*(t/D),y=g=>pt+(H-pt-pb)*(0.5-g/(2*m));
+ let o='';
+ [-1,-.5,0,.5,1].forEach(f=>{const g=m*f,yy=y(g);
+  o+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="${f===0?'#777':'#222'}" ${f===0?'':'stroke-dasharray="2 4"'}/>`;
+  o+=`<text x="${pl-6}" y="${yy+4}" text-anchor="end" fill="${g>0?'#36d67e':g<0?'#ff4b4b':'#8a8a8a'}" font-size="11">${fG(g)}</text>`});
+ const step=S.dur<=5?60000:S.dur<=15?120000:300000;
+ if(!narrow)for(let t=0;t<=D;t+=step)o+=`<line x1="${x(t)}" x2="${x(t)}" y1="${pt}" y2="${H-pb}" stroke="#161616"/><text x="${x(t)}" y="${H-8}" text-anchor="middle" fill="#8a8a8a" font-size="11">${fT(t)}</text>`;
+ [1,2].forEach(n=>{const xx=x(D*n/3);o+=`<line x1="${xx}" x2="${xx}" y1="${pt}" y2="${H-pb}" stroke="#e3262f" stroke-dasharray="4 4"/><text x="${xx+4}" y="${pt+10}" fill="#e3262f" font-size="11">CP${n}</text>`});
+ if(hist.length){
+  const ends=S.lanes.map((s,i)=>{const pts=hist.map(p=>x(p.t).toFixed(1)+','+y(p.g[i]).toFixed(1)).join(' ');
+   o+=`<polyline points="${pts}" fill="none" stroke="${N(s).col}" stroke-width="2.2" stroke-linejoin="round"/>`;
+   const L=hist[hist.length-1];return {i,s,x:x(L.t),y:y(L.g[i]),g:L.g[i]}});
+  const lab=[...ends].sort((a,b)=>a.y-b.y),gap=34;
+  lab.forEach((e,k)=>{e.ly=Math.max(pt+14,k?Math.max(e.y,lab[k-1].ly+gap):e.y)});
+  for(let k=lab.length-1;k>=0;k--){const lim=k<lab.length-1?lab[k+1].ly-gap:H-pb-6;if(lab[k].ly>lim)lab[k].ly=lim}
+  endPos=[];
+  lab.forEach(e=>{const h=N(e.s),lx=W-pr+26,sz=narrow?26:32;
+   endPos[e.i]={x:e.x,y:e.y-sz*.7};
+   o+=`<line x1="${e.x}" y1="${e.y}" x2="${lx-4}" y2="${e.ly}" stroke="${h.col}" stroke-opacity=".4"/>`;
+   o+=`<svg x="${e.x-sz/2}" y="${e.y-sz*1.2}" width="${sz}" height="${sz*1.25}" viewBox="0 0 40 50">${nisseInner(h)}</svg>`;
+   o+=`<text x="${lx}" y="${e.ly-2}" fill="${h.col}" font-size="12" font-weight="700">${narrow?h.tk:h.name.toUpperCase()}</text>`;
+   o+=`<text x="${lx}" y="${e.ly+13}" fill="${e.g>0?'#36d67e':e.g<0?'#ff4b4b':'#8a8a8a'}" font-size="12">${fG(e.g)} ${mood(e.i)}</text>`});
+ }
+ chart.innerHTML=o;
+}
+const ro=new ResizeObserver(drawChart);ro.observe(chart);
+
+function finish(){
+ finalG=S.lanes.map(s=>gain(s));hist.push({t:S.dur*60000,g:finalG.slice()});
+ phase='done';stopFeed();clearInterval(loopT);feed('MARKET CLOSED');try{lock&&lock.release()}catch(e){}
+ const st=standings(),top=st[0].g,win=st.filter(x=>x.g===top),R=riders(),h=N(win[0].s),lo=N(st[st.length-1].s);
+ addLog('🏆 FINAL BELL · '+win.map(x=>N(x.s).name).join(' & ')+' WINS '+fG(top));
+ $('winner').innerHTML=`${icon(h)}<div><div class="dim">WINNER · ${S.dur} MIN · ${new Date().toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'})}</div>
+  <h2><span class="emo">🏆</span> ${win.map(x=>N(x.s).name.toUpperCase()).join(' & ')}</h2><p><span class="${cls(top)}">${fG(top)}</span> since the gun. <span class="emo">🚀💰📈</span></p>
+  <q>"${esc(h.win)}"</q></div>`;
+ $('loser').innerHTML=`<span class="emo">💩</span> Last place: <b style="color:${lo.col}">${lo.name}</b> (${fG(st[st.length-1].g)}): <i>"${esc(lo.lose)}"</i> <span class="emo">📉💨</span>`;
+ $('pay').innerHTML=R.map(p=>{const w=win.some(x=>x.i===p.l);
+  return `<tr><td>${esc(p.n)}</td><td>${N(S.lanes[p.l]).name}</td><td class="n">${p.s}</td><td class="n ${w?'v-win':'v-lose'}">${w?'🤑 HANDS OUT '+p.s*2:'🍺 DRINKS '+p.s}</td></tr>`}).join('');
+ $('stand').innerHTML=st.map((x,r)=>`<tr><td class="amb">${r+1}</td><td><div class="nm">${icon(N(x.s))}${N(x.s).name}</div></td><td class="n">${fP(p0[x.s])} → ${fP(px[x.s])}</td><td class="n ${cls(x.g)}">${fG(x.g)}</td></tr>`).join('');
+ show('settle');
+}
+$('again').onclick=toGate;
+$('edit').onclick=()=>{phase='setup';drawSetup();show('setup')};
+
+drawSetup();
+setInterval(()=>{if(phase==='setup'||phase==='done')$('clock').textContent='CPH '+new Date().toLocaleTimeString('da-DK')},1000);
+}
+</script>
+</body></html>
