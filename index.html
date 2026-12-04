@@ -75,11 +75,11 @@ main{padding:10px 12px 24px}
 .step{display:flex;align-items:center;gap:2px}.step button{width:36px;padding:0}.step output{width:28px;text-align:center;color:var(--amb);font-weight:700}
 .seg{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}
 .seg button[aria-pressed=true]{background:var(--amb);color:#000;border-color:var(--amb);font-weight:700}
-.sw{display:flex;align-items:center;gap:10px;background:transparent;border:0;padding:0;min-height:40px;margin-bottom:12px;text-align:left}
-.sw i{flex:none;width:46px;height:24px;border-radius:12px;background:#333;position:relative;transition:background .15s}
-.sw i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#bbb;transition:left .15s,background .15s}
-.sw[aria-checked=true] i{background:var(--amb)}.sw[aria-checked=true] i::after{left:25px;background:#000}
-.sw small{display:block;color:var(--dim)}
+.sw{display:flex;align-items:center;gap:10px;font-weight:700;min-width:104px}
+.sw i{flex:none;width:40px;height:20px;border:1px solid var(--line);border-radius:2px;background:#000;position:relative}
+.sw i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:14px;border-radius:1px;background:var(--dim)}
+.sw[aria-checked=true]{background:var(--amb);color:#000;border-color:var(--amb)}
+.sw[aria-checked=true] i{border-color:#000;background:#b8751a}.sw[aria-checked=true] i::after{left:20px;background:#000}
 .rail .fin{position:absolute;right:0;top:3px;bottom:3px;width:3px;background:var(--amb)}
 .ln .who small{display:block;color:var(--dim);font-size:12px}
 .rules{margin:0;padding-left:18px;color:var(--dim)}.rules li{margin-bottom:6px}.rules b{color:var(--ink)}
@@ -218,7 +218,7 @@ td svg{width:24px;height:30px;vertical-align:middle;margin-right:6px}
    <div class="panel"><div class="ph">RACE CLOCK <small id="status">GATE</small></div><div class="pb">
     <div class="clockbox"><div class="timer" id="timer">5:00</div><button class="go" id="start" style="background:var(--amb);color:#000;font-weight:700;border-color:var(--amb)">FIRE THE GUN ▸</button></div>
     <div class="prog" id="prog"><i id="progFill"></i></div></div></div>
-   <div class="panel"><div class="ph">LEADERBOARD <small>chg since gun</small></div>
+   <div class="panel"><div class="ph">LEADERBOARD <small id="lbSub">chg since gun</small></div>
     <table><thead><tr><th>#</th><th>NISSE</th><th></th><th class="n" id="thLast">LAST</th><th class="n">CHG</th></tr></thead><tbody id="board"></tbody></table></div>
    <div class="flash hide" id="flash"></div>
    <div class="panel"><div class="ph">EVENTS</div><div class="pb log" id="log"><div class="dim">No events yet</div></div></div>
@@ -327,20 +327,24 @@ function nisseInner(h){
 const icon=h=>`<svg viewBox="0 0 40 50" aria-hidden="true">${nisseInner(h)}</svg>`;
 
 /* ---------- state ---------- */
-let S={dur:10,mode:'live',type:'classic',goal:5,maxLaps:20,hcap:true,lanes:['XAUUSDT','XAGUSDT','CLUSDT','NATGASUSDT'],
+let S={dur:10,mode:'live',type:'classic',goal:5,lanes:['XAUUSDT','XAGUSDT','CLUSDT','NATGASUSDT'],
  players:[{n:'',l:0,s:3},{n:'',l:1,s:3},{n:'',l:2,s:3},{n:'',l:3,s:3}]};
 try{const v=JSON.parse(localStorage.getItem('nisserace')||'null');if(v&&Array.isArray(v.lanes)&&Array.isArray(v.players))S=Object.assign(S,v)}catch(e){}
+if(S.type==='first')S.type='lap';if(S.hcapLap===undefined&&S.hcap===false)S.hcapLap=false;   /* settings saved by earlier versions */
 S.players.forEach(p=>{if(!(p.l>=0&&p.l<S.lanes.length))p.l=0});
 const save=()=>{try{localStorage.setItem('nisserace',JSON.stringify(S))}catch(e){}};
 
 let steps=[],lapIdx=0,lapP0={},lapScale=[],lapMove=[],lapWins=[],rv=[];
-const isFirst=()=>S.type==='first',isLap=()=>S.type==='lap'||S.type==='first';   /* FIRST TO is a lap race without a clock */
-const lapSec=()=>isFirst()?20:S.dur<=5?20:S.dur<=15?30:60;
-const goal=()=>S.goal||5,capLaps=()=>Math.max(goal(),S.maxLaps||20);
+const isLap=()=>S.type==='lap',isFirst=isLap;   /* the lap race has no clock: first nisse to the step goal wins */
+const lapSec=()=>20;
+const goal=()=>S.goal||5,capLaps=()=>S.lanes.length*(goal()-1)+16;   /* safety stop: 15 laps more than a race with a step every lap can need */
 const raceD=()=>isFirst()?capLaps()*20000:S.dur*60000;                         /* longest the race can last, in ms */
 const chartD=()=>isFirst()?Math.min(capLaps(),Math.max(8,lapIdx+2))*20000:S.dur*60000; /* time span on the chart; grows lap by lap in FIRST TO */
 const cpSteps=()=>[Math.max(1,Math.round(goal()*.4)),Math.max(2,Math.round(goal()*.8))];   /* leader's step counts that trigger the two checkpoints */
-const hcapOn=()=>isLap()&&S.hcap!==false&&S.mode!=='demo';                     /* fake prices all move alike, so they need no handicap */
+/* handicap switch: one setting per race type, on by default in the lap race and off in classic; fake prices all move alike, so they need none */
+const hcapSet=()=>isLap()?S.hcapLap!==false:S.hcapClassic===true,hcapOn=()=>hcapSet()&&S.mode!=='demo';
+let hg=[],cScale=[],cScaleAt=0;   /* classic with handicap: handicapped gain per nisse, built up half-second by half-second */
+const score=(s,i)=>(!isLap()&&hcapOn())?(hg[i]||0):gain(s);
 let cpT={};
 let phase='setup',px={},p0={},moved={},t0=0,ws=null,demoT=null,loopT=null,cps=[],gateAt=0,hist=[],finalG=null,lock=null,lastSample=0;
 let endPos=[],lastFx=[],leader=null,cand=null,candAt=0,scaleM=0.01;
@@ -361,24 +365,18 @@ function drawSetup(){
   <button class="snap" data-px="${i}" aria-pressed="${!!p.x}" title="Also bet 1 snaps">🥃 +1 SNAPS</button></div>`).join('')+(S.players.length<12?'<button class="add" data-addp="1">+ ADD RIDER</button>':'');
  $('dur').innerHTML=[3,5,10,15,30].map(m=>`<button data-dur="${m}" aria-pressed="${m===S.dur}">${m} MIN</button>`).join('');
 drawRisk();
- $('rtype').innerHTML=[['classic','CLASSIC · % GAIN'],['lap','LAP RACE · TIMED'],['first','FIRST TO · STEPS']].map(([k,t])=>`<button data-rtype="${k}" aria-pressed="${k===S.type}">${t}</button>`).join('');
- $('durL').textContent=isFirst()?'DURATION · only used by the risk desk in FIRST TO':'DURATION';
- $('rextra').innerHTML=(isFirst()?`<div class="dim">FIRST TO</div><div class="seg">${[3,5,7,10].map(g=>`<button data-goal="${g}" aria-pressed="${g===goal()}">${g} STEPS</button>`).join('')}</div>
-   <div class="dim">MAX LAPS</div><div class="seg"><div class="step"><button data-ml="-5" aria-label="5 fewer laps">−5</button><button data-ml="-1" aria-label="1 fewer lap">−</button><output style="width:44px">${capLaps()}</output><button data-ml="1" aria-label="1 more lap">+</button><button data-ml="5" aria-label="5 more laps">+5</button></div>
-   <span class="dim" style="align-self:center">at most ${fT(capLaps()*20000)} · then most steps wins</span></div>`:'')+
-  (isLap()&&S.mode!=='demo'?`<button class="sw" role="switch" data-hcap="1" aria-checked="${S.hcap!==false}"><i></i><span>HANDICAP ${S.hcap!==false?'ON':'OFF'}<small>evens out wild and calm nisser, lap by lap</small></span></button>`:'');
+ $('rtype').innerHTML=[['classic','CLASSIC · % GAIN'],['lap','LAP RACE · FIRST TO']].map(([k,t])=>`<button data-rtype="${k}" aria-pressed="${k===S.type}">${t}</button>`).join('');
+ $('durL').textContent=isLap()?'DURATION · only used by the risk desk in a lap race':'DURATION';
+ $('rextra').innerHTML=(isLap()?`<div class="dim">FIRST TO</div><div class="seg">${[3,5,7,10].map(g=>`<button data-goal="${g}" aria-pressed="${g===goal()}">${g} STEPS</button>`).join('')}</div>`:'')+
+  (S.mode!=='demo'?`<div class="dim">HANDICAP</div><div class="seg"><button class="sw" role="switch" data-hcap="1" aria-checked="${hcapSet()}"><i></i>${hcapSet()?'ON':'OFF'}</button><span class="dim" style="align-self:center">evens out wild and calm nisser</span></div>`:'');
  const snapsRule='Feeling brave? Add a <b>🥃 snaps</b> to your bet. Win: hand it out. Lose: drink it.';
  const lapRule=`Every lap starts from zero, and the nisse with the <b>best % move in that lap takes one step</b>, even if they all fall. A tie means both step.`;
- const hcapRule=hcapOn()?[`<b>Handicap is on:</b> each nisse's lap move is scaled by how much it has been swinging lately, so a wild nisse can't win just by being wild. The chart shows the handicapped moves.`]:[];
- $('rules').innerHTML=(isFirst()?[
+ const hcapRule=hcapOn()?[`<b>Handicap is on:</b> each nisse's moves are scaled by how much it has been swinging lately, so a wild nisse can't win just by being wild. The chart shows the handicapped moves.`]:[];
+ $('rules').innerHTML=(isLap()?[
   `Laps are <b>20 seconds</b>. `+lapRule,...hcapRule,
   `The <b>first nisse to ${goal()} steps</b> wins. Its backers hand out <b>2× their bet</b>, and everyone else drinks their bet.`,
-  `When the leader reaches <b>${cpSteps()[0]}</b> and <b>${cpSteps()[1]}</b> steps, backers of the nisse in last place drink <b>1 sip</b>.`,
-  `No winner after <b>${capLaps()} laps</b>? Most steps wins, ties settled by % gain since the gun.`]:S.type==='lap'?[
-  `The race is split into <b>${lapSec()}-second laps</b>. `+lapRule,...hcapRule,
-  `At <b>⅓</b> and <b>⅔</b> of the race, backers of the nisse with the fewest steps drink <b>1 sip</b>.`,
-  `At the bell, backers of the nisse with the <b>most steps</b> hand out <b>2× their bet</b>. Everyone else drinks their bet. Ties are settled by % gain since the gun.`]:[
-  `Every nisse is indexed to <b>0.000%</b> at the gun and races on <b>relative gain</b>.`,
+  `When the leader reaches <b>${cpSteps()[0]}</b> and <b>${cpSteps()[1]}</b> steps, backers of the nisse in last place drink <b>1 sip</b>.`]:[
+  `Every nisse is indexed to <b>0.000%</b> at the gun and races on <b>relative gain</b>.`,...hcapRule,
   `At <b>⅓</b> and <b>⅔</b> of the race, backers of the nisse in last place drink <b>1 sip</b>.`,
   `At the bell, backers of the biggest gain hand out <b>2× their bet</b>. Everyone else drinks their bet.`])
   .concat([snapsRule]).map(t=>`<li>${t}</li>`).join('');
@@ -399,9 +397,8 @@ $('setup').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  if(b.dataset.dur){S.dur=+b.dataset.dur;save();drawSetup()}
  if(b.dataset.mode){S.mode=b.dataset.mode;save();drawSetup()}
  if(b.dataset.rtype){S.type=b.dataset.rtype;save();drawSetup()}
- if(b.dataset.hcap){S.hcap=S.hcap===false;save();drawSetup()}
- if(b.dataset.goal){S.goal=+b.dataset.goal;S.maxLaps=Math.max(S.goal,S.maxLaps||20);save();drawSetup()}
- if(b.dataset.ml){S.maxLaps=Math.max(goal(),Math.min(99,capLaps()+(+b.dataset.ml)));save();drawSetup()}});
+ if(b.dataset.hcap){if(isLap())S.hcapLap=!hcapSet();else S.hcapClassic=!hcapSet();save();drawSetup()}
+ if(b.dataset.goal){S.goal=+b.dataset.goal;save();drawSetup()}});
 const riders=()=>S.players.map((p,i)=>({...p,n:p.n.trim()||('RIDER '+(i+1))}));
 $('toGate').onclick=()=>{
  if(new Set(S.lanes).size<S.lanes.length){$('setupWarn').textContent='Two lanes have the same nisse. Pick different ones.';return}
@@ -444,7 +441,7 @@ const cls=g=>g>0?'up':g<0?'down':'dim';
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 function show(id){cur=id;play();['setup','race','settle'].forEach(x=>$(x).classList.toggle('hide',x!==id));
  $('tSetup').className=id==='setup'?'on':'';$('tRace').className=id==='race'?'on':'';$('tSettle').className=id==='settle'?'on':'';window.scrollTo(0,0);placeRadio()}
-function standings(){return S.lanes.map((s,i)=>({i,s,g:finalG?finalG[i]:gain(s),st:isLap()?(steps[i]||0):0})).sort((a,b)=>(b.st-a.st)||(b.g-a.g))}
+function standings(){return S.lanes.map((s,i)=>({i,s,g:finalG?finalG[i]:score(s,i),st:isLap()?(steps[i]||0):0})).sort((a,b)=>(b.st-a.st)||(b.g-a.g))}
 const same=(a,b)=>a.st===b.st&&a.g===b.g;
 function backers(i){return riders().filter(p=>p.l===i)}
 function addLog(t){const l=$('log');if(l.firstChild&&l.firstChild.classList&&l.firstChild.classList.contains('dim'))l.innerHTML='';
@@ -492,7 +489,7 @@ function hush(){liveSrc.forEach(s=>{try{s.onended=null;s.stop()}catch(e){}});liv
 
 /* ---------- race ---------- */
 function toGate(){
- phase='gate';steps=S.lanes.map(()=>0);lapIdx=0;lapMove=[];lapWins=[];rv=S.lanes.map(()=>({n:0,s2:0,prev:0}));cpT={};$('sub').textContent=isLap()?(isFirst()?'first to '+goal()+' steps · ':'')+(hcapOn()?'every lap restarts at 0% · handicapped moves':'every lap restarts at 0% · the nisser regroup'):'indexed to 0% at the gun';$('track').classList.add('hide');document.querySelector('.fig').classList.toggle('lapm',isLap());px={};p0={};moved={};cps=[];hist=[];finalG=null;gateAt=Date.now();lastSample=0;endPos=[];lastFx=[];leader=null;cand=null;scaleM=0.01;
+ phase='gate';steps=S.lanes.map(()=>0);lapIdx=0;lapMove=[];lapWins=[];rv=S.lanes.map(()=>({n:0,s2:0,prev:0}));cpT={};$('sub').textContent=isLap()?(isFirst()?'first to '+goal()+' steps · ':'')+(hcapOn()?'every lap restarts at 0% · handicapped moves':'every lap restarts at 0% · the nisser regroup'):(hcapOn()?'indexed to 0% at the gun · handicapped moves':'indexed to 0% at the gun');$('track').classList.add('hide');document.querySelector('.fig').classList.toggle('lapm',isLap());px={};p0={};moved={};cps=[];hist=[];finalG=null;gateAt=Date.now();lastSample=0;endPos=[];lastFx=[];leader=null;cand=null;scaleM=0.01;
  $('log').innerHTML='<div class="dim">No events yet</div>';$('flash').classList.add('hide');$('fx').innerHTML='';
  $('timer').textContent=isFirst()?'0:00':fT(S.dur*60000);$('progFill').style.width='0';
  $('lu').innerHTML=S.lanes.map(s=>{const h=N(s);return `<div>${icon(h)}<b style="color:${h.col}">${h.name}</b><span class="dim">${h.tk}</span><small>${esc(h.bio)}</small></div>`}).join('');
@@ -504,7 +501,7 @@ function toGate(){
 function fire(){
  if(phase!=='gate'||$('start').disabled)return;
  S.lanes.forEach(s=>{if(px[s])p0[s]=px[s]});
- t0=Date.now();phase='running';hist=[{t:0,g:S.lanes.map(()=>0),lap:0}];
+ t0=Date.now();phase='running';hist=[{t:0,g:S.lanes.map(()=>0),lap:0}];hg=S.lanes.map(()=>0);cScale=lapScales();cScaleAt=t0;
  if(isLap()){ /* plain % decides a lap; with the handicap on, each move is scaled by how much that nisse has been moving (lapScales) */
   steps=S.lanes.map(()=>0);lapIdx=0;lapP0=Object.assign({},px);lapScale=lapScales();$('track').classList.remove('hide')}
  $('start').classList.add('hide');$('lineup').classList.add('hide');addLog('🔔 OPENING BELL · '+(isFirst()?'FIRST TO '+goal()+' STEPS':S.dur+' MIN '+(isLap()?'LAP RACE':'RACE')));sfx('open-bell');
@@ -520,11 +517,12 @@ function tick(){
  if(cur==='race')placeRadio();
  $('clock').textContent='CPH '+new Date().toLocaleTimeString('da-DK');
  if(phase!=='gate'&&phase!=='running')return;
- S.lanes.forEach((s,i)=>{const a=rv[i],p=px[s];if(!a||!p)return;if(a.prev){const r=(p/a.prev-1)*100;a.s2+=r*r;a.n++}a.prev=p});   /* each nisse's jumpiness, sampled every tick */
+ if(phase==='running'&&!isLap()&&now-cScaleAt>=10000){cScale=lapScales();cScaleAt=now}   /* classic handicap follows the nisser's jumpiness, refreshed every 10 s */
+ S.lanes.forEach((s,i)=>{const a=rv[i],p=px[s];if(!a||!p)return;if(a.prev){const r=(p/a.prev-1)*100;a.s2+=r*r;a.n++;if(phase==='running')hg[i]=(hg[i]||0)+r*(cScale[i]||1)}a.prev=p});   /* each nisse's jumpiness, sampled every tick */
  let st=standings(),ending=false;const missing=S.lanes.filter(s=>!px[s]);
  if(phase==='running'){
   const el=now-t0,D=raceD();
-  if(now-lastSample>=500){lastSample=now;hist.push(isLap()?{t:Math.min(el,D),g:S.lanes.map((s,i)=>(lapP0[s]&&px[s])?(px[s]/lapP0[s]-1)*100*(lapScale[i]||1):0),lap:lapIdx}:{t:Math.min(el,D),g:S.lanes.map(s=>gain(s))})}
+  if(now-lastSample>=500){lastSample=now;hist.push(isLap()?{t:Math.min(el,D),g:S.lanes.map((s,i)=>(lapP0[s]&&px[s])?(px[s]/lapP0[s]-1)*100*(lapScale[i]||1):0),lap:lapIdx}:{t:Math.min(el,D),g:S.lanes.map(score)})}
   scaleM=Math.max(0.01,...hist.flatMap(p=>p.g).map(Math.abs))*1.2;
   drawChart();
   S.lanes.forEach((s,i)=>{const r=momentum(i);
@@ -561,12 +559,12 @@ function tick(){
    [1,2].forEach(n=>{if(!cps.includes(n)&&el>=D*n/3){cps.push(n);checkpoint(n,st)}});
    if(el>=D)ending=true}
  }
- $('thLast').textContent=phase==='running'&&isLap()?'STEPS':'LAST';
+ $('thLast').textContent=phase==='running'&&isLap()?'STEPS':'LAST';$('lbSub').textContent=!isLap()&&hcapOn()?'handicapped chg since gun':'chg since gun';
  $('board').innerHTML=st.map((x,r)=>{const h=N(x.s),b=backers(x.i).map(p=>esc(p.n)+(p.x?' 🥃':'')).join(', ')||'no riders';
   let last=px[x.s]?fP(px[x.s]):(now-gateAt>15000?'<span class="down">NO DATA</span>':'<span class="dim">…</span>');
   if(phase==='running'&&isLap())last=`<b class="amb">${x.st}</b>`;
   return `<tr class="${phase==='running'&&r===0&&(x.g!==0||x.st>0)?'lead':''}"><td class="amb">${phase==='running'?r+1:'–'}</td>
-   <td><div class="nm">${icon(h)}<div>${h.name}<div class="bk">${h.tk} · ${b}</div></div></div></td><td class="mood emo">${mood(x.i)}</td>
+   <td><div class="nm">${icon(h)}<div>${h.name}<div class="bk">${h.tk} · ${b}${phase==='running'&&hcapOn()?` · hcp ×${((isLap()?lapScale:cScale)[x.i]||1).toFixed(2)}`:''}</div></div></div></td><td class="mood emo">${mood(x.i)}</td>
    <td class="n">${last}</td><td class="n ${cls(x.g)}">${fG(x.g)}</td></tr>`}).join('');
  $('tape').innerHTML=S.lanes.map((s,i)=>{const g=gain(s);return `<span><span class="emo">${mood(i)}</span> <span class="amb">${N(s).tk}</span> ${px[s]?fP(px[s]):'—'} <span class="${cls(g)}">${fG(g)}</span></span>`}).join('')+'<span class="dim">NISSE RACE · BIGMANTINGSBERG TERMINAL · SKÅL</span>';
  if(phase==='gate'){
@@ -590,7 +588,7 @@ function lapScales(){
 function drawTrack(el,L,total){
  const over=lapIdx>=total||(isFirst()&&Math.max(...steps)>=goal()),lap=over?Math.max(1,Math.min(total,lapIdx)):lapIdx+1,into=over?L:Math.min(L,el-lapIdx*L),top=isFirst()?goal():Math.max(4,Math.max(...steps)+1),cell=100/top;
  const adj=lapMove,best=Math.max(...adj),moved=lapMove.some(m=>m!==0);
- $('track').innerHTML=`<div class="lapbar"><b>${isFirst()?`LAP ${lap} · FIRST TO ${goal()}`:`LAP ${lap}/${total}`}</b><span class="n">${over?'DONE':fT(L-into)}</span><span class="lp"><i style="width:${Math.min(100,into/L*100)}%"></i></span><span class="dim">best % move of each lap takes a step${isFirst()?' · max '+total+' laps':''}${hcapOn()?' · handicap on':''}</span></div>`+
+ $('track').innerHTML=`<div class="lapbar"><b>${isFirst()?`LAP ${lap} · FIRST TO ${goal()}`:`LAP ${lap}/${total}`}</b><span class="n">${over?'DONE':fT(L-into)}</span><span class="lp"><i style="width:${Math.min(100,into/L*100)}%"></i></span><span class="dim">best % move of each lap takes a step${hcapOn()?' · handicap on':''}</span></div>`+
   S.lanes.map((s,i)=>{const h=N(s),w=Math.min(100,steps[i]/top*100),lead=moved&&adj[i]===best;
    return `<div class="ln${lead?' lapl':''}"><div class="who" style="color:${h.col}">${h.name}${hcapOn()?`<small>handicap ×${(lapScale[i]||1).toFixed(2)}</small>`:''}</div>
     <div class="rail"><div class="gr" style="background-image:repeating-linear-gradient(90deg,transparent 0 calc(${cell}% - 1px),#3a3a3a calc(${cell}% - 1px) ${cell}%)"></div><div class="fl" style="width:${w}%;background:${h.col}"></div><svg viewBox="0 0 40 50" style="left:${w}%" aria-hidden="true">${nisseInner(h)}</svg>${isFirst()?'<i class="fin"></i>':''}</div>
@@ -644,7 +642,7 @@ function drawChart(){
 const ro=new ResizeObserver(drawChart);ro.observe(chart);
 
 function finish(){
- finalG=S.lanes.map(s=>gain(s));if(!isLap())hist.push({t:S.dur*60000,g:finalG.slice()});drawChart();
+ finalG=S.lanes.map(score);if(!isLap())hist.push({t:S.dur*60000,g:finalG.slice()});drawChart();
  phase='bell';stopFeed();clearInterval(loopT);feed('MARKET CLOSED');try{lock&&lock.release()}catch(e){}
  if(!isFirst())$('timer').textContent='0:00';$('progFill').style.width='100%';$('status').textContent='FINAL BELL';
  const f=$('flash');f.textContent='🔔 FINAL BELL · MARKET CLOSED · results after the bell';f.classList.remove('hide');
@@ -656,7 +654,7 @@ function results(){
  const st=standings(),top=st[0].g,win=st.filter(x=>same(x,st[0])),R=riders(),h=N(win[0].s),lo=N(st[st.length-1].s);
  addLog('🏆 FINAL BELL · '+win.map(x=>N(x.s).name).join(' & ')+' WINS '+(isLap()?st[0].st+' STEPS · ':'')+fG(top));
  $('winner').innerHTML=`${icon(h)}<div><div class="dim">WINNER · ${isFirst()?'FIRST TO '+goal()+' · '+esc($('timer').textContent):S.dur+' MIN'} · ${new Date().toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'})}</div>
-  <h2><span class="emo">🏆</span> ${win.map(x=>N(x.s).name.toUpperCase()).join(' & ')}</h2><p>${isLap()?`<b class="amb">${st[0].st} step${st[0].st===1?'':'s'}</b> · `:''}<span class="${cls(top)}">${fG(top)}</span> since the gun. <span class="emo">🚀💰📈</span></p>
+  <h2><span class="emo">🏆</span> ${win.map(x=>N(x.s).name.toUpperCase()).join(' & ')}</h2><p>${isLap()?`<b class="amb">${st[0].st} step${st[0].st===1?'':'s'}</b> · `:''}<span class="${cls(top)}">${fG(top)}</span> since the gun${!isLap()&&hcapOn()?' (handicapped)':''}. <span class="emo">🚀💰📈</span></p>
   <q>${esc(h.win)}</q></div>`;
  $('loser').innerHTML=`<span class="emo">💩</span> Last place: <b style="color:${lo.col}">${lo.name}</b> (${isLap()?st[st.length-1].st+' steps · ':''}${fG(st[st.length-1].g)}): <i>"${esc(lo.lose)}"</i> <span class="emo">📉💨</span>`;
  $('pay').innerHTML=R.map(p=>{const w=win.some(x=>x.i===p.l);
